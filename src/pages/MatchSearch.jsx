@@ -78,6 +78,11 @@ export default function MatchSearch({lang="uk"}){
   const [selectedOpportunityId,setSelectedOpportunityId]=useState("");
   const [results,setResults]=useState([]);
   const [flows,setFlows]=useState([]);
+  const [flowRole,setFlowRole]=useState("need_owner");
+  const [showFlowArchive,setShowFlowArchive]=useState(false);
+  const [flowViews,setFlowViews]=useState(()=>{
+    try{return JSON.parse(localStorage.getItem("atlas-solution-views"))||{}}catch{return {}}
+  });
   const [flowBusy,setFlowBusy]=useState("");
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
@@ -90,6 +95,22 @@ export default function MatchSearch({lang="uk"}){
   const activeOpportunities=useMemo(()=>opportunities.filter(item=>item.is_active),[opportunities]);
   const activeFlows=useMemo(()=>flows.filter(item=>activeStatuses.has(item.status)),[flows]);
   const activeFlowForSelectedNeed=useMemo(()=>selectedNeedId?activeFlows.find(item=>item.need_id===selectedNeedId):null,[activeFlows,selectedNeedId]);
+
+  const visibleFlows=flows.filter(flow=>{
+    if(flow.role!==flowRole)return false;
+    const view=flowViews[flow.role+":"+flow.id];
+    if(view==="deleted")return false;
+    const archived=view==="archived"||!activeStatuses.has(flow.status);
+    return showFlowArchive===archived;
+  });
+
+  function setFlowView(flow,view){
+    try{
+      const next={...flowViews,[flow.role+":"+flow.id]:view};
+      localStorage.setItem("atlas-solution-views",JSON.stringify(next));
+      setFlowViews(next);
+    }catch{setError(uk?"Не вдалося зберегти зміну на цьому пристрої.":"Could not save this change on this device.")}
+  }
 
   async function reloadFlows(){
     const list=await loadSolutionFlows();
@@ -216,9 +237,14 @@ export default function MatchSearch({lang="uk"}){
     <div className="matchHero"><span className="kicker">ATLAS · РІШЕННЯ</span><h1>{uk?"Від потреби → до готового рішення":"From need → to completed solution"}</h1><p>{uk?"Atlas допомагає пройти шлях від знайденого рішення до домовленості та підтвердження, що задача реально завершена.":"Atlas helps move from a found solution to agreement and confirmation that the task is complete."}</p></div>
 
     <section className="solutionFlows">
-      <div className="matchResultsTitle"><div><CheckCircle2 size={20}/><strong>{uk?"Активні рішення":"Active solutions"}</strong></div><span>{activeFlows.length}</span></div>
-      {activeFlows.length===0&&<div className="matchBlank">{uk?"Поки немає активних рішень. Знайдіть рішення нижче і почніть вирішення.":"No active solutions yet. Find a solution below and start solving."}</div>}
-      {activeFlows.map(flow=>{
+      <div className="matchResultsTitle"><div><CheckCircle2 size={20}/><strong>{showFlowArchive?(uk?"Архів рішень":"Solution archive"):(uk?"Активні рішення":"Active solutions")}</strong></div><span>{visibleFlows.length}</span></div>
+      <div className="flowActions" role="group" aria-label={uk?"Роль у рішенні":"Solution role"}>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="provider"} onClick={()=>setFlowRole("provider")}>{uk?"Я надаю":"I provide"}</button>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="need_owner"} onClick={()=>setFlowRole("need_owner")}>{uk?"Моя потреба":"My need"}</button>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={showFlowArchive} onClick={()=>setShowFlowArchive(value=>!value)}>{uk?"Архів":"Archive"}</button>
+      </div>
+      {visibleFlows.length===0&&<div className="matchBlank">{uk?"У цьому списку поки немає рішень.":"There are no solutions in this list yet."}</div>}
+      {visibleFlows.map(flow=>{
         const stage=stageFor(flow.status);
         const steps=flowSteps[uk?"uk":"en"];
         const title=flow.opportunity?.text||(uk?"Можливість Atlas":"Atlas opportunity");
@@ -236,6 +262,10 @@ export default function MatchSearch({lang="uk"}){
             {["accepted","provided"].includes(flow.status)&&!flow.chat_hash&&flow.owner_contact&&flow.role==="need_owner"&&<span className="flowContact">{uk?"Контакт":"Contact"}: {flow.owner_contact}</span>}
             {flow.status==="accepted"&&flow.role==="provider"&&<button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"provided")}><PackageCheck size={16}/>{uk?"Я надав / виконав":"I provided / completed"}</button>}
             {["accepted","provided"].includes(flow.status)&&flow.role==="need_owner"&&<button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"complete")}><CheckCircle2 size={16}/>{uk?"Отримано · завершити":"Received · complete"}</button>}
+            {activeStatuses.has(flow.status)&&<button type="button" className="matchAction secondaryAction actionButton" onClick={()=>setFlowView(flow,showFlowArchive?"active":"archived")}>{showFlowArchive?(uk?"Повернути до активних":"Return to active"):(uk?"В архів":"Archive")}</button>}
+            <button type="button" className="flowCancel" onClick={()=>{
+              if(window.confirm(uk?"Видалити зі списку рішень на цьому пристрої? Переписка збережеться.":"Remove from the solutions list on this device? The conversation will be kept."))setFlowView(flow,"deleted");
+            }}>{uk?"Видалити зі списку":"Remove from list"}</button>
             {["accepted","provided"].includes(flow.status)&&<button className="flowCancel" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"cancel")}>{uk?"Скасувати рішення":"Cancel solution"}</button>}
           </div>
         </article>;

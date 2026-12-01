@@ -1,11 +1,11 @@
 import {useEffect,useState} from "react";
-import {Globe2,HeartHandshake,IdCard,LogOut,MessagesSquare,Share2,UserRound} from "lucide-react";
+import {CheckCircle2,Globe2,HeartHandshake,IdCard,LogOut,MessagesSquare,Share2,UserRound} from "lucide-react";
 import {Link,NavLink,useLocation} from "react-router-dom";
 import {loadAtlasAccounts,logoutAtlasAccount} from "../services/passportStore";
 
 const labels={
-  uk:{profile:"Можливості",needs:"Потреби",messages:"Повідомлення",home:"Головна",nav:"Головна навігація",goHome:"На головну",myPage:"Моя сторінка"},
-  en:{profile:"Opportunities",needs:"Needs",messages:"Messages",home:"Home",nav:"Main navigation",goHome:"Go home",myPage:"My page"}
+  uk:{profile:"Можливості",needs:"Потреби",messages:"Повідомлення",solutions:"Рішення",home:"Головна",nav:"Головна навігація",goHome:"На головну",myPage:"Моя сторінка"},
+  en:{profile:"Opportunities",needs:"Needs",messages:"Messages",solutions:"Solutions",home:"Home",nav:"Main navigation",goHome:"Go home",myPage:"My page"}
 };
 
 function copy(lang){return labels[lang]||labels.uk;}
@@ -37,7 +37,8 @@ export default function Header({lang,setLang,inboxUnread=0}){
   const items=[
     {to:"/needs",label:l.needs,icon:HeartHandshake},
     {to:"/profile",label:l.profile,icon:IdCard},
-    {to:"/messages",label:l.messages,icon:MessagesSquare,badge:inboxUnread}
+    {to:"/messages",label:l.messages,icon:MessagesSquare,badge:inboxUnread},
+    {to:"/matches",label:l.solutions,icon:CheckCircle2}
   ];
 
   return <header className="atlasTopbarV3">

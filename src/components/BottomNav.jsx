@@ -1,4 +1,4 @@
-import {HeartHandshake,IdCard,MessagesSquare,Search} from "lucide-react";
+import {CheckCircle2,HeartHandshake,IdCard,MessagesSquare,Search} from "lucide-react";
 import {NavLink,useLocation} from "react-router-dom";
 
 export default function BottomNav({lang="uk",inboxUnread=0}){
@@ -9,7 +9,8 @@ export default function BottomNav({lang="uk",inboxUnread=0}){
     {to:"/",label:uk?"Пошук":"Search",icon:Search},
     {to:"/needs",label:uk?"Потреби":"Needs",icon:HeartHandshake,featured:true},
     {to:"/profile",label:uk?"Можливості":"Opportunities",icon:IdCard,featured:true},
-    {to:"/messages",label:uk?"Повідомлення":"Messages",icon:MessagesSquare,badge:inboxUnread}
+    {to:"/messages",label:uk?"Повідомлення":"Messages",icon:MessagesSquare,badge:inboxUnread},
+    {to:"/matches",label:uk?"Рішення":"Solutions",icon:CheckCircle2}
   ];
   return <nav className="bottomNav" aria-label={uk?"Головна навігація":"Main navigation"}>{items.map(item=>{
     const Icon=item.icon;
