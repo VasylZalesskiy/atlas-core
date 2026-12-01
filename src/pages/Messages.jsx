@@ -274,29 +274,31 @@ export default function Messages({lang="uk"}){
         </div>}
         {loading&&<div className="conversationEmpty"><RefreshCw className="spin" size={20}/>{uk?"Завантажую розмови…":"Loading conversations…"}</div>}
         {!loading&&filteredFlows.length===0&&<div className="conversationEmpty"><Inbox size={24}/><strong>{uk?"Тут поки порожньо":"Nothing here yet"}</strong><span>{uk?"Коли ви напишете людині або хтось звернеться до вас, розмова з’явиться тут.":"A conversation appears here when you contact someone or someone contacts you."}</span></div>}
-        {filteredFlows.map(flow=>selecting?<label className="conversationCard" key={flow.id}>
-          <input type="checkbox" checked={checkedIds.includes(flow.id)} disabled={Boolean(busy)} onChange={event=>{
-            const checked=event.target.checked;
-            setCheckedIds(ids=>checked?[...ids,flow.id]:ids.filter(id=>id!==flow.id));
-          }}/>
-          <span className="conversationCardCopy"><strong>{counterpartName(flow,uk)}</strong><small>{flowSubject(flow,uk)}</small></span>
-        </label>:<div className="conversationListEntry" key={flow.id}><button type="button" className={`conversationCard ${selectedId===flow.id?"active":""}`} onClick={()=>selectFlow(flow.id)} key={flow.id}>
-          <span className="conversationCardCopy">
-            <strong>{counterpartName(flow,uk)}</strong>
-            <span>
-              <b>{flowSubject(flow,uk)}</b>
-              <time>{formatStamp(flow.last_message?.created_at||flow.last_message_at,uk)}</time>
+        {filteredFlows.map(flow=>{
+          const title=counterpartName(flow,uk);
+          const selected=selectedId===flow.id;
+          return <div className={`conversationListEntry ${selected?"active":""}`} key={flow.id}>
+            {selecting?<label className="conversationEntryTitle">
+              <input type="checkbox" checked={checkedIds.includes(flow.id)} disabled={Boolean(busy)} onChange={event=>{
+                const checked=event.target.checked;
+                setCheckedIds(ids=>checked?[...ids,flow.id]:ids.filter(id=>id!==flow.id));
+              }}/>
+              <strong>{title}</strong>
+            </label>:<button type="button" className="conversationEntryTitle" onClick={()=>selectFlow(flow.id)} aria-current={selected?"true":undefined}>
+              <strong>{title}</strong>
               {Number(flow.unread_count)>0&&<span className="conversationUnread">{flow.unread_count>99?"99+":flow.unread_count}</span>}
-            </span>
-            <small>{flow.last_message?.body||flow.message}</small>
-          </span>
-        </button>
-          <div className="conversationEntryFooter">
-            <em className={`conversationStatus status-${flow.status}`}>{statusLabel(flow.status,uk)}</em>
-            <button type="button" disabled={Boolean(busy)} onClick={()=>updateConversations([flow.id],flow.inbox_archived?"restore":"archive")}>{flow.inbox_archived?(uk?"Повернути з архіву":"Restore from archive"):(uk?"В архів":"Archive")}</button>
-            <button type="button" disabled={Boolean(busy)} onClick={()=>setDeleteIds([flow.id])}>{uk?"Видалити":"Delete"}</button>
-          </div>
-        </div>)}
+            </button>}
+            <div className="conversationEntryFooter">
+              <em className={`conversationStatus status-${flow.status}`}>{statusLabel(flow.status,uk)}</em>
+              <button type="button" disabled={Boolean(busy)} onClick={()=>updateConversations([flow.id],flow.inbox_archived?"restore":"archive")}>{flow.inbox_archived?(uk?"Повернути з архіву":"Restore from archive"):(uk?"В архів":"Archive")}</button>
+              <button type="button" disabled={Boolean(busy)} onClick={()=>setDeleteIds([flow.id])}>{uk?"Видалити":"Delete"}</button>
+            </div>
+            <div className="conversationEntryPreview">
+              <span>{flowSubject(flow,uk)}{flow.last_message?.body||flow.message?` · ${flow.last_message?.body||flow.message}`:""}</span>
+              <time>{formatStamp(flow.last_message?.created_at||flow.last_message_at,uk)}</time>
+            </div>
+          </div>;
+        })}
       </aside>
 
       <section className="conversationThread">

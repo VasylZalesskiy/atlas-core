@@ -58,14 +58,16 @@
 .threadMilestone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:8px 12px;margin:2px auto;border-radius:12px;background:#ecf6ef;color:#29563b;font-size:12px;text-align:center}
 .threadMilestone time{color:#53685b}
 
-.conversationListEntry{border-bottom:1px solid #e6ece8}
-.conversationListEntry:has(.conversationCard.active){background:#eff8f2;box-shadow:inset 4px 0 #0c8748}
-.conversationListEntry .conversationCard{grid-template-columns:minmax(0,1fr);padding:10px 12px 2px;border-bottom:0;box-shadow:none;background:transparent}
-.conversationListEntry .conversationCardCopy>strong{white-space:normal;overflow-wrap:anywhere}
-.conversationListEntry .conversationCardCopy>span>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-.conversationListEntry .conversationUnread{position:static;flex:none}
-.conversationEntryFooter{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:0 12px 8px}
-.conversationEntryFooter .conversationStatus{width:auto;max-width:100%;border-radius:4px}
+.conversationListEntry{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:9px 12px;border-bottom:1px solid #e6ece8}
+.conversationListEntry.active{background:#eff8f2;box-shadow:inset 4px 0 #0c8748}
+.conversationEntryTitle{display:flex;align-items:baseline;gap:6px;width:100%;min-width:0;padding:0;border:0;background:transparent;color:#203329;text-align:left;font:inherit;cursor:pointer}
+.conversationEntryTitle strong{min-width:0;overflow-wrap:anywhere}
+.conversationEntryTitle .conversationUnread{position:static;flex:none}
+.conversationEntryFooter{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:2px 7px}
+.conversationEntryFooter .conversationStatus{width:auto;max-width:100%;border-radius:4px;padding:2px 5px}
+.conversationEntryPreview{display:flex;justify-content:space-between;gap:6px;min-width:0;color:#637168;font-size:11px}
+.conversationEntryPreview span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.conversationEntryPreview time{flex:none}
 .conversationEntryFooter button{min-height:20px;padding:1px 0;border:0;border-radius:0;background:transparent;color:#53685b;line-height:1.2;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .conversationEntryFooter button:hover{text-decoration:underline}
 .conversationEntryFooter button:last-child{color:#8b4138}
