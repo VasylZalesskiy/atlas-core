@@ -162,7 +162,7 @@ export default function Chat(){
     const inviteHash=window.location.hash;
     const parsed=parseChatHash(inviteHash);
     if(inviteHash.startsWith("#chat-")&&(!parsed||isChatRoomExpired(parsed))){
-      history.replaceState(null,"",`${window.location.pathname}${window.location.search}`);
+      history.replaceState(history.state,"",`${window.location.pathname}${window.location.search}`);
       setRoomExpired(true);
       setConnection("expired");
       return;
@@ -170,7 +170,7 @@ export default function Chat(){
     const room=parsed||createChatRoom();
     if(!parsed){
       localStorage.setItem(`atlas-chat-owner:${room.roomId}`,deviceId);
-      history.replaceState(null,"",`${window.location.pathname}${window.location.search}${formatChatHash(room)}`);
+      history.replaceState(history.state,"",`${window.location.pathname}${window.location.search}${formatChatHash(room)}`);
     }
     setRoomId(room.roomId);
     setRoomSecret(room.secret);
@@ -293,7 +293,7 @@ export default function Chat(){
       closeAudio();
       const previous=parseChatHash(window.location.hash)?.roomId;
       if(previous)localStorage.removeItem(`atlas-chat-owner:${previous}`);
-      history.replaceState(null,"",`${window.location.pathname}${window.location.search}`);
+      history.replaceState(history.state,"",`${window.location.pathname}${window.location.search}`);
       roomKeyRef.current=null;setRoomSecret("");setKeyReady(false);
       setMessages([]);setPeerOnline(false);setParticipantCount(0);
       setConnection("expired");setRoomExpired(true);
@@ -464,7 +464,7 @@ export default function Chat(){
       channelRef.current=null;
       roomKeyRef.current=null;
       localStorage.removeItem(`atlas-chat-owner:${roomId}`);
-      history.replaceState(null,"",`${window.location.pathname}${window.location.search}`);
+      history.replaceState(history.state,"",`${window.location.pathname}${window.location.search}`);
       setRoomSecret("");
       setKeyReady(false);
       setMessages([]);
@@ -753,7 +753,7 @@ export default function Chat(){
     endCall();
     const room=createChatRoom();
     localStorage.setItem(`atlas-chat-owner:${room.roomId}`,deviceIdRef.current);
-    history.replaceState(null,"",`${window.location.pathname}${window.location.search}${formatChatHash(room)}`);
+    history.replaceState(history.state,"",`${window.location.pathname}${window.location.search}${formatChatHash(room)}`);
     seenMessageIdsRef.current.clear();lastPeerSeenRef.current=0;
     expiryHandledRef.current=false;
     setRoomId(room.roomId);setRoomSecret(room.secret);setRoomExpiresAt(room.expiresAt);setRemainingMs(room.expiresAt-Date.now());setIsOwner(true);
@@ -772,7 +772,7 @@ export default function Chat(){
     setRoomSecret("");
     setKeyReady(false);setMessages([]);setPeerOnline(false);setParticipantCount(0);
     setConnection("closed");setRoomClosed(true);
-    history.replaceState(null,"",`${window.location.pathname}${window.location.search}`);
+    history.replaceState(history.state,"",`${window.location.pathname}${window.location.search}`);
   }
 
   const connectionText=connection==="ready"

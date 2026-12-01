@@ -62,7 +62,7 @@ function findActiveFlow(flows,opportunityId,needId=null){
 export default function MatchSearch({lang="uk"}){
   const uk=lang!=="en";
   const navigate=useNavigate();
-  const [searchParams]=useSearchParams();
+  const [searchParams,setSearchParams]=useSearchParams();
   const requestedMode=searchParams.get("mode")==="opportunity"?"opportunity":"need";
   const requestedNeedId=searchParams.get("need")||"";
   const requestedOpportunityId=searchParams.get("opportunity")||"";
@@ -78,8 +78,16 @@ export default function MatchSearch({lang="uk"}){
   const [selectedOpportunityId,setSelectedOpportunityId]=useState("");
   const [results,setResults]=useState([]);
   const [flows,setFlows]=useState([]);
-  const [flowRole,setFlowRole]=useState("need_owner");
-  const [showFlowArchive,setShowFlowArchive]=useState(false);
+  const flowRole=searchParams.get("role")==="provider"?"provider":"need_owner";
+  const showFlowArchive=searchParams.get("view")==="archive";
+
+  function setFlowListParam(name,value){
+    setSearchParams(current=>{
+      const next=new URLSearchParams(current);
+      if(value)next.set(name,value);else next.delete(name);
+      return next;
+    },{replace:true,preventScrollReset:true});
+  }
   const [flowViews,setFlowViews]=useState(()=>{
     try{return JSON.parse(localStorage.getItem("atlas-solution-views"))||{}}catch{return {}}
   });
@@ -239,9 +247,9 @@ export default function MatchSearch({lang="uk"}){
     <section className="solutionFlows">
       <div className="matchResultsTitle"><div><CheckCircle2 size={20}/><strong>{showFlowArchive?(uk?"Архів рішень":"Solution archive"):(uk?"Активні рішення":"Active solutions")}</strong></div><span>{visibleFlows.length}</span></div>
       <div className="flowActions" role="group" aria-label={uk?"Роль у рішенні":"Solution role"}>
-        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="provider"} onClick={()=>setFlowRole("provider")}>{uk?"Я надаю":"I provide"}</button>
-        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="need_owner"} onClick={()=>setFlowRole("need_owner")}>{uk?"Моя потреба":"My need"}</button>
-        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={showFlowArchive} onClick={()=>setShowFlowArchive(value=>!value)}>{showFlowArchive?(uk?"До активних рішень":"Back to active solutions"):(uk?"Архів":"Archive")}</button>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="provider"} onClick={()=>setFlowListParam("role","provider")}>{uk?"Я надаю":"I provide"}</button>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="need_owner"} onClick={()=>setFlowListParam("role",null)}>{uk?"Моя потреба":"My need"}</button>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={showFlowArchive} onClick={()=>setFlowListParam("view",showFlowArchive?null:"archive")}>{showFlowArchive?(uk?"До активних рішень":"Back to active solutions"):(uk?"Архів":"Archive")}</button>
       </div>
       {visibleFlows.length===0&&<div className="matchBlank">{uk?"У цьому списку поки немає рішень.":"There are no solutions in this list yet."}</div>}
       {visibleFlows.map(flow=>{
