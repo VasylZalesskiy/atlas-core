@@ -6,7 +6,7 @@ const corsHeaders={
   "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods":"POST, OPTIONS"
 };
-const requestFields="id,passport_id,requester_passport_id,opportunity_id,need_id,owner_id,requester_id,requester_name,message,subject,request_kind,status,initiator_id,initiator_side,owner_contact,chat_hash,accepted_at,provided_at,completed_at,cancelled_at,created_at,updated_at,last_message_at,provider_inbox_removed,requester_inbox_removed";
+const requestFields="id,passport_id,requester_passport_id,opportunity_id,need_id,owner_id,requester_id,requester_name,message,subject,request_kind,status,initiator_id,initiator_side,owner_contact,chat_hash,accepted_at,provided_at,completed_at,cancelled_at,created_at,updated_at,last_message_at,provider_inbox_removed,requester_inbox_removed,provider_inbox_archived,requester_inbox_archived";
 const activeStatuses=["pending","accepted","provided"];
 
 function json(data:unknown,status=200){return new Response(JSON.stringify(data),{status,headers:{...corsHeaders,"Content-Type":"application/json"}})}
@@ -100,6 +100,7 @@ async function enrichFlows(admin:any,rows:any[],userId:string,passportIds:Set<st
       ...flow,
       viewer_side:side,
       inbox_removed:removed,
+      inbox_archived:side==="provider"?flow.provider_inbox_archived:flow.requester_inbox_archived,
       message:removed?"":flow.message,
       role:side,
       is_initiator:(flow.initiator_side||((flow.initiator_id||flow.requester_id)===flow.owner_id?"provider":"need_owner"))===side,
@@ -142,10 +143,10 @@ Deno.serve(async request=>{
       return json({flows:await enrichFlows(admin,data||[],user.id,passportIds)});
     }
 
-    if(action==="remove_conversations"){
+    if(action==="remove_conversations"||action==="archive_conversations"){
       const ids=Array.isArray(body?.requestIds)?[...new Set<string>(body.requestIds.filter((id:unknown)=>typeof id==="string"))]:[];
       const scope=body?.scope;
-      if(!ids.length||ids.length>150||ids.some(id=>! /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))||!["me","everyone"].includes(scope)){
+      if(!ids.length||ids.length>150||ids.some(id=>! /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))||(action==="remove_conversations"?!["me","everyone"].includes(scope):typeof body.archived!=="boolean")){
         return json({error:"invalid-conversation-selection"},400);
       }
       const {data,error}=await admin.from("atlas_requests").select("id,owner_id,requester_id,passport_id,requester_passport_id").in("id",ids);
@@ -157,10 +158,11 @@ Deno.serve(async request=>{
         if(!side)return json({error:"forbidden"},403);
         (side==="provider"?providerIds:requesterIds).push(flow.id);
       }
-      const {error:removeError}=await admin.rpc("atlas_remove_conversations",{
-        provider_ids:providerIds,requester_ids:requesterIds,remove_for_everyone:scope==="everyone"
-      });
-      if(removeError)throw removeError;
+      const sides={provider_ids:providerIds,requester_ids:requesterIds};
+      const result=action==="archive_conversations"
+        ?await admin.rpc("atlas_archive_conversations",{...sides,archive:body.archived})
+        :await admin.rpc("atlas_remove_conversations",{...sides,remove_for_everyone:scope==="everyone"});
+      if(result.error)throw result.error;
       return json({ok:true});
     }
 

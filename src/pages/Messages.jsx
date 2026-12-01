@@ -3,6 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,CheckCircle2,Clock3,Inbox,MessageCircle,PackageCheck,Phone,RefreshCw,Send,X} from "lucide-react";
 import {Link,useSearchParams} from "react-router-dom";
 import {
+  archiveSolutionConversations,
   cancelSolutionFlow,
   removeSolutionConversations,
   completeSolutionFlow,
@@ -80,6 +81,7 @@ export default function Messages({lang="uk"}){
   const [messages,setMessages]=useState([]);
   const [selecting,setSelecting]=useState(false);
   const [checkedIds,setCheckedIds]=useState([]);
+  const [deleteIds,setDeleteIds]=useState([]);
   const [filter,setFilter]=useState("all");
   const [draft,setDraft]=useState("");
   const [loading,setLoading]=useState(true);
@@ -88,6 +90,8 @@ export default function Messages({lang="uk"}){
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const messagesEndRef=useRef(null);
+  const deleteConfirmRef=useRef(null);
+  useEffect(()=>{if(deleteIds.length)deleteConfirmRef.current?.focus()},[deleteIds]);
 
   const refreshFlows=useCallback(async({quiet=false}={})=>{
     if(!quiet)setLoading(true);
@@ -154,13 +158,17 @@ export default function Messages({lang="uk"}){
 
   useEffect(()=>{messagesEndRef.current?.scrollIntoView({block:"end",behavior:"smooth"})},[messages.length,selectedId]);
 
-  const filteredFlows=useMemo(()=>flows.filter(flow=>{
+  const inboxFlows=useMemo(()=>flows.filter(flow=>!flow.inbox_archived),[flows]);
+  const filteredFlows=useMemo(()=>{
+    if(filter==="archive")return flows.filter(flow=>flow.inbox_archived);
+    return inboxFlows.filter(flow=>{
     if(filter==="unread")return Number(flow.unread_count)>0;
     if(filter==="active")return openStatuses.has(flow.status);
     if(filter==="closed")return !openStatuses.has(flow.status);
     return true;
-  }),[flows,filter]);
-  const unreadTotal=useMemo(()=>flows.reduce((sum,item)=>sum+Number(item.unread_count||0),0),[flows]);
+    });
+  },[flows,inboxFlows,filter]);
+  const unreadTotal=useMemo(()=>inboxFlows.reduce((sum,item)=>sum+Number(item.unread_count||0),0),[inboxFlows]);
 
   function selectFlow(id){
     setSelectedId(id);setError("");setNotice("");
@@ -171,22 +179,23 @@ export default function Messages({lang="uk"}){
     setSearchParams(current=>{const next=new URLSearchParams(current);next.delete("thread");return next},{replace:true});
   }
 
-  async function removeSelected(scope){
-    if(busy||!checkedIds.length)return;
-    const everyone=scope==="everyone";
-    const confirmed=window.confirm(everyone
-      ?(uk?"Прибрати вибрані розмови зі списків обох учасників?":"Remove selected conversations from both inboxes?")
-      :(uk?"Прибрати вибрані розмови лише зі свого списку?":"Remove selected conversations from your inbox?"));
-    if(!confirmed)return;
-    setBusy("remove");setError("");setNotice("");
+  async function updateConversations(ids,action,scope){
+    if(busy||!ids.length)return;
+    setBusy(action);setError("");setNotice("");
     try{
-      await removeSolutionConversations(checkedIds,scope);
-      if(checkedIds.includes(selectedId))closeThread();
-      setFlows(current=>current.filter(flow=>!checkedIds.includes(flow.id)));
-      setCheckedIds([]);setSelecting(false);
+      const archived=action==="archive";
+      if(action==="remove")await removeSolutionConversations(ids,scope);
+      else await archiveSolutionConversations(ids,archived);
+      if(ids.includes(selectedId))closeThread();
+      setFlows(current=>action==="remove"
+        ?current.filter(flow=>!ids.includes(flow.id))
+        :current.map(flow=>ids.includes(flow.id)?{...flow,inbox_archived:archived}:flow));
+      setCheckedIds([]);setDeleteIds([]);setSelecting(false);
       await refreshFlows({quiet:true});
-      setNotice(uk?"Вибрані розмови видалено зі списку.":"Selected conversations removed from the inbox.");
-    }catch(cause){setError(String(cause?.message||cause||"conversation-removal-failed"))}
+      setNotice(action==="remove"?(uk?"Розмови видалено зі списку.":"Conversations removed.")
+        :archived?(uk?"Розмови в архіві.":"Conversations archived.")
+        :(uk?"Розмови повернуто до списку.":"Conversations restored."));
+    }catch(cause){setError(String(cause?.message||cause||"conversation-update-failed"))}
     finally{setBusy("")}
   }
 
@@ -233,11 +242,12 @@ export default function Messages({lang="uk"}){
 
     <div className="messagesFilters">
       {[
-        ["all",uk?"Усі":"All",flows.length],
+        ["all",uk?"Усі":"All",inboxFlows.length],
         ["unread",uk?"Нові":"Unread",unreadTotal],
-        ["active",uk?"Активні":"Active",flows.filter(item=>openStatuses.has(item.status)).length],
-        ["closed",uk?"Завершені":"Closed",flows.filter(item=>!openStatuses.has(item.status)).length]
-      ].map(([value,label,count])=><button type="button" className={filter===value?"active":""} onClick={()=>setFilter(value)} key={value}>{label}<span>{count}</span></button>)}
+        ["active",uk?"Активні":"Active",inboxFlows.filter(item=>openStatuses.has(item.status)).length],
+        ["closed",uk?"Завершені":"Closed",inboxFlows.filter(item=>!openStatuses.has(item.status)).length],
+        ["archive",uk?"Архів":"Archive",flows.length-inboxFlows.length]
+      ].map(([value,label,count])=><button type="button" className={filter===value?"active":""} disabled={Boolean(busy)} onClick={()=>{setFilter(value);setCheckedIds([]);setDeleteIds([]);}} key={value}>{label}<span>{count}</span></button>)}
     </div>
 
     {(error||notice)&&<div className={error?"messagesError":"messagesNotice"} role="status">{error||notice}</div>}
@@ -245,14 +255,23 @@ export default function Messages({lang="uk"}){
     <div className={`messagesWorkspace ${selectedId?"threadOpen":""}`}>
       <aside className="conversationList">
         <div className="messagesFilters">
-          <button type="button" disabled={Boolean(busy)} onClick={()=>{setSelecting(value=>!value);setCheckedIds([])}}>
+          <button type="button" disabled={Boolean(busy)} onClick={()=>{setSelecting(value=>!value);setCheckedIds([]);setDeleteIds([])}}>
             {selecting?(uk?"Скасувати вибір":"Cancel selection"):(uk?"Вибрати розмови":"Select conversations")}
           </button>
           {selecting&&<>
-            <button type="button" disabled={Boolean(busy)||!checkedIds.length} onClick={()=>removeSelected("me")}>{uk?"Видалити для мене":"Delete for me"}</button>
-            <button type="button" disabled={Boolean(busy)||!checkedIds.length} onClick={()=>removeSelected("everyone")}>{uk?"Видалити для всіх":"Delete for everyone"}</button>
+            <button type="button" disabled={Boolean(busy)||!checkedIds.length} onClick={()=>updateConversations(checkedIds,filter==="archive"?"restore":"archive")}>{filter==="archive"?(uk?"Повернути з архіву":"Restore from archive"):(uk?"В архів":"Archive")}</button>
+            <button type="button" disabled={Boolean(busy)||!checkedIds.length} onClick={()=>setDeleteIds(checkedIds)}>{uk?"Видалити вибрані":"Delete selected"}</button>
           </>}
         </div>
+        {deleteIds.length>0&&<div className="conversationDeleteConfirm" ref={deleteConfirmRef} tabIndex={-1} role="group" aria-label={uk?"Видалення розмов":"Delete conversations"}>
+          <strong>{uk?"Вибрано розмов":"Selected conversations"} · {deleteIds.length}</strong>
+          <small>{uk?"Розмови буде прибрано зі списку. Пов’язані рішення збережуться.":"Conversations will be removed from the inbox. Linked solutions will be kept."}</small>
+          <div className="messagesFilters">
+            <button type="button" disabled={Boolean(busy)} onClick={()=>updateConversations(deleteIds,"remove","me")}>{uk?"Видалити для мене":"Delete for me"}</button>
+            <button type="button" disabled={Boolean(busy)} onClick={()=>updateConversations(deleteIds,"remove","everyone")}>{uk?"Видалити для всіх":"Delete for everyone"}</button>
+            <button type="button" disabled={Boolean(busy)} onClick={()=>setDeleteIds([])}>{uk?"Скасувати":"Cancel"}</button>
+          </div>
+        </div>}
         {loading&&<div className="conversationEmpty"><RefreshCw className="spin" size={20}/>{uk?"Завантажую розмови…":"Loading conversations…"}</div>}
         {!loading&&filteredFlows.length===0&&<div className="conversationEmpty"><Inbox size={24}/><strong>{uk?"Тут поки порожньо":"Nothing here yet"}</strong><span>{uk?"Коли ви напишете людині або хтось звернеться до вас, розмова з’явиться тут.":"A conversation appears here when you contact someone or someone contacts you."}</span></div>}
         {filteredFlows.map(flow=>selecting?<label className="conversationCard" key={flow.id}>
@@ -261,11 +280,16 @@ export default function Messages({lang="uk"}){
             setCheckedIds(ids=>checked?[...ids,flow.id]:ids.filter(id=>id!==flow.id));
           }}/>
           <span className="conversationCardCopy"><strong>{counterpartName(flow,uk)}</strong><small>{flowSubject(flow,uk)}</small></span>
-        </label>:<button type="button" className={`conversationCard ${selectedId===flow.id?"active":""}`} onClick={()=>selectFlow(flow.id)} key={flow.id}>
+        </label>:<div className="conversationListEntry" key={flow.id}><button type="button" className={`conversationCard ${selectedId===flow.id?"active":""}`} onClick={()=>selectFlow(flow.id)} key={flow.id}>
           <span className="conversationAvatar">{counterpartName(flow,uk).slice(0,1).toLocaleUpperCase(uk?"uk-UA":"en-GB")}</span>
           <span className="conversationCardCopy"><span><strong>{counterpartName(flow,uk)}</strong><time>{formatStamp(flow.last_message?.created_at||flow.last_message_at,uk)}</time></span><b>{flowSubject(flow,uk)}</b><small>{flow.last_message?.body||flow.message}</small><em className={`conversationStatus status-${flow.status}`}>{statusLabel(flow.status,uk)}</em></span>
           {Number(flow.unread_count)>0&&<span className="conversationUnread">{flow.unread_count>99?"99+":flow.unread_count}</span>}
-        </button>)}
+        </button>
+          <div className="messagesFilters conversationEntryActions">
+            <button type="button" disabled={Boolean(busy)} onClick={()=>updateConversations([flow.id],flow.inbox_archived?"restore":"archive")}>{flow.inbox_archived?(uk?"Повернути з архіву":"Restore from archive"):(uk?"В архів":"Archive")}</button>
+            <button type="button" disabled={Boolean(busy)} onClick={()=>setDeleteIds([flow.id])}>{uk?"Видалити":"Delete"}</button>
+          </div>
+        </div>)}
       </aside>
 
       <section className="conversationThread">

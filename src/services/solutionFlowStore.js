@@ -66,6 +66,10 @@ export async function cancelSolutionFlow(requestId){
   return invoke("cancel",{requestId});
 }
 
+export async function archiveSolutionConversations(requestIds,archived){
+  return invoke("archive_conversations",{requestIds,archived});
+}
+
 export async function removeSolutionConversations(requestIds,scope){
   return invoke("remove_conversations",{requestIds,scope});
 }

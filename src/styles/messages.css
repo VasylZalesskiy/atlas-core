@@ -57,3 +57,8 @@
 
 .threadMilestone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:8px 12px;margin:2px auto;border-radius:12px;background:#ecf6ef;color:#29563b;font-size:12px;text-align:center}
 .threadMilestone time{color:#53685b}
+
+.conversationListEntry .conversationCard{width:100%}
+.conversationEntryActions{margin:0 8px 8px}
+.conversationDeleteConfirm{display:grid;gap:8px;padding:12px;margin:4px 6px;border:1px solid #dfc7bc;border-radius:12px;background:#fff8f3}
+.conversationDeleteConfirm .messagesFilters{margin:0}
