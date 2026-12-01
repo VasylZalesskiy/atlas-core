@@ -1,3 +1,4 @@
+import PassportArchive from "../components/PassportArchive";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,Camera,Check,ChevronRight,Copy,HandHeart,HeartHandshake,Inbox,LayoutGrid,MessagesSquare,Package,Pause,Pencil,Play,Plus,Search,Share2,Sparkles,Tag,Trash2,X} from "lucide-react";
 import {Link,useSearchParams} from "react-router-dom";
@@ -90,6 +91,8 @@ export default function Profile({lang="uk"}){
   const [showMoreGroups,setShowMoreGroups]=useState(false);
   const [showArchive,setShowArchive]=useState(false);
   const [nameDraft,setNameDraft]=useState("");
+  const [archivedPassports,setArchivedPassports]=useState([]);
+  const [archiveOpen,setArchiveOpen]=useState(false);
   const [accounts,setAccounts]=useState([]),[passports,setPassports]=useState([]),[passport,setPassport]=useState(null),[activeAccountId,setActiveAccountId]=useState(null);
   const [opportunities,setOpportunities]=useState([]),[requests,setRequests]=useState([]),[catalog,setCatalog]=useState({groups:[],items:[]}),[availableGroups,setAvailableGroups]=useState([]);
   const [form,setForm]=useState({entityType:"person",displayName:"",city:"",contact:"",profession:"",skills:""}),[entry,setEntry]=useState(emptyEntry);
@@ -104,7 +107,7 @@ export default function Profile({lang="uk"}){
   function blankForm(){return {entityType:"person",displayName:"",city:"",contact:"",profession:"",skills:""}}
   async function applyPassportData(d){
     setAccounts(d.accounts||[]);
-    setPassports(d.passports||[]);
+    setPassports(d.passports||[]);setArchivedPassports(d.archivedPassports||[]);
     setPassport(d.passport||null);
     setActiveAccountId(d.passport?.account_id||d.accounts?.[0]?.account_id||null);
     setOpportunities(d.opportunities||[]);
@@ -131,7 +134,7 @@ export default function Profile({lang="uk"}){
       if(!alive)return;
       setCatalog(catalogData);
       setAvailableGroups(groupData||[]);
-      setAccounts(d.accounts||[]);setPassports(d.passports||[]);setPassport(d.passport||null);setActiveAccountId(d.passport?.account_id||d.accounts?.[0]?.account_id||null);
+      setAccounts(d.accounts||[]);setPassports(d.passports||[]);setArchivedPassports(d.archivedPassports||[]);setPassport(d.passport||null);setActiveAccountId(d.passport?.account_id||d.accounts?.[0]?.account_id||null);
       setOpportunities(d.opportunities||[]);
       setForm({entityType:d.passport?.entity_type||"person",displayName:d.passport?.display_name||"",city:d.passport?.city||"",contact:d.contact||"",profession:d.passport?.profession||"",skills:d.passport?.skills||""});
       if(d.passport?.city){try{localStorage.setItem("atlas-city",d.passport.city)}catch{}}
@@ -224,6 +227,11 @@ export default function Profile({lang="uk"}){
   if(loading)return <main className="page appPage"><section className="profileShell"><p>Відкриваю ваші сторінки Atlas…</p></section></main>;
   return <main className={`page appPage passportMobileView-${mobileView}`}>
     <PassportAccountPanel accounts={accounts} passports={passports} activePassportId={passport?.id||""} onLogin={accountLogin} onRegister={accountRegister} onSelect={selectPassport} onNew={createNewPassport} onLogout={accountLogout}/>
+    <PassportArchive activePassport={passport} passports={archivedPassports} open={archiveOpen} onToggle={()=>setArchiveOpen(value=>!value)} editing={editingIdentity||mobileView==="rename"} onChange={async id=>{
+      if(!id){try{localStorage.removeItem("atlas-active-passport")}catch{}}
+      await reloadProfile(typeof id==="string"?id:null);
+      openMobileView("menu");
+    }}/>
     <section className="profileShell passportPage">
       <div className={passport?"passportHeading passportDesktopIntro":"passportHeading"}><div><h1>Паспорт можливостей та потреб</h1><p>Людина або компанія описує, що має, вміє або може надати. Твої можливості — це частинка чиєїсь задачі.</p></div>{passport&&<div className="passportCounter"><strong>{activeCount}</strong><span>активних</span></div>}</div>
       {!passport&&passports.length>0&&!creatingPassport?<div>{accounts.length?<p>Виберіть сторінку в меню вище.</p>:<label>Вибрати сторінку <select value="" onChange={event=>selectPassport(event.target.value)}>

@@ -71,7 +71,7 @@ export async function loadMyPassports(){
   const user=await ensureAtlasSession();
   const accounts=await loadAtlasAccounts().catch(()=>[]);
   const accountIds=accounts.map(item=>item.account_id).filter(Boolean);
-  const select="id,owner_id,account_id,slug,display_name,entity_type,profession,skills,city,created_at,updated_at";
+  const select="id,owner_id,account_id,slug,display_name,entity_type,profession,skills,city,created_at,updated_at,archived_at";
   const rows=[];
   const ownerResult=await supabase.from("atlas_passports").select(select).eq("owner_id",user.id).order("updated_at",{ascending:false});
   if(ownerResult.error)throw ownerResult.error;
@@ -82,12 +82,27 @@ export async function loadMyPassports(){
     rows.push(...(accountResult.data||[]));
   }
   const passports=[...new Map(rows.map(item=>[item.id,item])).values()].sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
-  return {user,accounts,passports};
+  return {user,accounts,passports:passports.filter(item=>!item.archived_at),archivedPassports:passports.filter(item=>item.archived_at)};
 }
 async function enrichRequests(rows){const requests=rows||[];const opportunityIds=[...new Set(requests.map(item=>item.opportunity_id).filter(Boolean))];if(!opportunityIds.length)return requests;const {data,error}=await supabase.from("atlas_opportunities").select("id,kind,text,photo_url,photo_label,photo_task").in("id",opportunityIds);if(error)return requests;const byId=new Map((data||[]).map(item=>[item.id,item]));return requests.map(item=>({...item,opportunity:decodeOpportunity(byId.get(item.opportunity_id)||null)}))}
 
+export async function setPassportArchived(id,archived){
+  await ensureAtlasSession();
+  const {data,error}=await supabase.from("atlas_passports")
+    .update({archived_at:archived?new Date().toISOString():null}).eq("id",id).select("id").single();
+  if(error)throw error;
+  return data;
+}
+
+export async function deleteArchivedPassport(id){
+  await ensureAtlasSession();
+  const {error}=await supabase.from("atlas_passports")
+    .delete().eq("id",id).not("archived_at","is",null).select("id").single();
+  if(error)throw error;
+}
+
 export async function loadMyPassport(passportId=null,{requireSelection=false}={}){
-  const {user,accounts,passports}=await loadMyPassports();
+  const {user,accounts,passports,archivedPassports}=await loadMyPassports();
   let preferred=passportId;
   if(!preferred){try{preferred=localStorage.getItem("atlas-active-passport")||""}catch{}}
   const passport=passports.find(item=>item.id===preferred)
@@ -108,7 +123,7 @@ export async function loadMyPassport(passportId=null,{requireSelection=false}={}
     opportunities=(opportunityResult.data||[]).map(decodeOpportunity);
     needs=needResult.data||[];
   }
-  return {user,accounts,passports,passport,contact,opportunities,needs};
+  return {user,accounts,passports,archivedPassports,passport,contact,opportunities,needs};
 }
 
 export async function saveMyPassport({passportId=null,accountId=null,displayName,entityType="person",profession,skills,city,contact}){
@@ -191,7 +206,7 @@ export async function updateMyNeedStatus(id,status){const user=await ensureAtlas
 export async function deleteMyNeed(id){const user=await ensureAtlasSession();const {error}=await supabase.from("atlas_needs").delete().eq("id",id);if(error)throw error}
 export async function loadPublicPassport(slug){
   if(!supabase)throw fail("supabase-unavailable");
-  const {data:passport,error:passportError}=await supabase.from("atlas_passports").select("id,owner_id,slug,display_name,entity_type,profession,skills,city,created_at").eq("slug",slug).maybeSingle();
+  const {data:passport,error:passportError}=await supabase.from("atlas_passports").select("id,owner_id,slug,display_name,entity_type,profession,skills,city,created_at").eq("slug",slug).is("archived_at",null).maybeSingle();
   if(passportError)throw passportError;
   if(!passport)return {passport:null,opportunities:[]};
   const {data,error}=await supabase.from("atlas_opportunities").select("id,kind,text,visibility_scope,photo_url,photo_label,photo_task,created_at").eq("passport_id",passport.id).eq("is_active",true).in("visibility_scope",["global","both"]).order("created_at",{ascending:false});

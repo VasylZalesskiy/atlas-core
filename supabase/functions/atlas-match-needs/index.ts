@@ -105,7 +105,8 @@ Deno.serve(async req=>{
 
     const {data:needs,error:needsError}=await supabase
       .from("atlas_needs")
-      .select("id,passport_id,group_key,item_key,description,quantity,unit,needed_from,needed_until,status")
+      .select("id,passport_id,group_key,item_key,description,quantity,unit,needed_from,needed_until,status,atlas_passports!inner(archived_at)")
+      .is("atlas_passports.archived_at",null)
       .eq("status","not_received")
       .lte("needed_from",today)
       .gte("needed_until",today)

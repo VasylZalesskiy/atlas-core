@@ -6,7 +6,7 @@ const corsHeaders={
   "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods":"POST, OPTIONS"
 };
-const requestFields="id,passport_id,requester_passport_id,opportunity_id,need_id,owner_id,requester_id,requester_name,message,subject,request_kind,status,initiator_id,initiator_side,owner_contact,chat_hash,accepted_at,provided_at,completed_at,cancelled_at,created_at,updated_at,last_message_at,provider_inbox_removed,requester_inbox_removed,provider_inbox_archived,requester_inbox_archived";
+const requestFields="id,passport_id,requester_passport_id,opportunity_id,need_id,owner_id,requester_id,requester_name,message,subject,request_kind,status,initiator_id,initiator_side,owner_contact,chat_hash,accepted_at,provided_at,completed_at,cancelled_at,created_at,updated_at,last_message_at,provider_inbox_removed,requester_inbox_removed,provider_inbox_archived,requester_inbox_archived,archived_provider_account_id,archived_requester_account_id,archived_provider_name,archived_requester_name";
 const activeStatuses=["pending","accepted","provided"];
 
 function json(data:unknown,status=200){return new Response(JSON.stringify(data),{status,headers:{...corsHeaders,"Content-Type":"application/json"}})}
@@ -31,18 +31,18 @@ async function loadPassportAccess(admin:any,userClient:any,userId:string){
 
   const {data:accounts,error:accountsError}=await userClient.rpc("atlas_list_my_accounts");
   if(accountsError)throw accountsError;
-  const accountIds=[...new Set((accounts||[]).map((item:any)=>item.account_id).filter(Boolean))];
+  const accountIds=[...new Set<string>((accounts||[]).map((item:any)=>item.account_id).filter(Boolean))];
   if(accountIds.length){
     const {data:linked,error:linkedError}=await admin.from("atlas_passports").select("id").in("account_id",accountIds);
     if(linkedError)throw linkedError;
     for(const item of linked||[])ids.add(item.id);
   }
-  return ids;
+  return {passportIds:ids,accountIds:new Set(accountIds)};
 }
 
-function viewerSide(flow:any,userId:string,passportIds:Set<string>){
-  const provider=flow.owner_id===userId||passportIds.has(flow.passport_id);
-  const needOwner=flow.requester_id===userId||(flow.requester_passport_id&&passportIds.has(flow.requester_passport_id));
+function viewerSide(flow:any,userId:string,passportIds:Set<string>,accountIds:Set<string>){
+  const provider=flow.owner_id===userId||passportIds.has(flow.passport_id)||accountIds.has(flow.archived_provider_account_id);
+  const needOwner=flow.requester_id===userId||(flow.requester_passport_id&&passportIds.has(flow.requester_passport_id))||accountIds.has(flow.archived_requester_account_id);
   if(provider&&!needOwner)return "provider";
   if(needOwner&&!provider)return "need_owner";
   if(provider)return "provider";
@@ -70,8 +70,8 @@ async function insertMessage(admin:any,flow:any,userId:string,side:string,body:s
   return data;
 }
 
-async function enrichFlows(admin:any,rows:any[],userId:string,passportIds:Set<string>){
-  const visibleRows=rows.filter(flow=>viewerSide(flow,userId,passportIds));
+async function enrichFlows(admin:any,rows:any[],userId:string,passportIds:Set<string>,accountIds:Set<string>){
+  const visibleRows=rows.filter(flow=>viewerSide(flow,userId,passportIds,accountIds));
   const requestIds=visibleRows.map(flow=>flow.id);
   const opportunityIds=[...new Set(visibleRows.map(flow=>flow.opportunity_id).filter(Boolean))];
   const needIds=[...new Set(visibleRows.map(flow=>flow.need_id).filter(Boolean))];
@@ -90,14 +90,15 @@ async function enrichFlows(admin:any,rows:any[],userId:string,passportIds:Set<st
   for(const message of messages){if(!messagesByRequest.has(message.request_id))messagesByRequest.set(message.request_id,[]);messagesByRequest.get(message.request_id)!.push(message)}
 
   return visibleRows.map(flow=>{
-    const side=viewerSide(flow,userId,passportIds)!;
+    const side=viewerSide(flow,userId,passportIds,accountIds)!;
     const removed=inboxRemoved(flow,side);
     const threadMessages=removed?[]:(messagesByRequest.get(flow.id)||[]);
     const need=needMap.get(flow.need_id)||null;
-    const providerPassport=passportMap.get(flow.passport_id)||null;
-    const requesterPassport=passportMap.get(flow.requester_passport_id)|| (need?passportMap.get(need.passport_id)||null:null);
+    const providerPassport=passportMap.get(flow.passport_id)||(flow.archived_provider_name?{display_name:flow.archived_provider_name}:null);
+    const requesterPassport=passportMap.get(flow.requester_passport_id)||(flow.archived_requester_name?{display_name:flow.archived_requester_name}:null)|| (need?passportMap.get(need.passport_id)||null:null);
+    const {archived_provider_account_id,archived_requester_account_id,...publicFlow}=flow;
     return {
-      ...flow,
+      ...publicFlow,
       viewer_side:side,
       inbox_removed:removed,
       inbox_archived:side==="provider"?flow.provider_inbox_archived:flow.requester_inbox_archived,
@@ -133,14 +134,15 @@ Deno.serve(async request=>{
     const body=await request.json().catch(()=>({}));
     const action=String(body?.action||"").trim();
     const now=new Date().toISOString();
-    const passportIds=await loadPassportAccess(admin,userClient,user.id);
+    const {passportIds,accountIds}=await loadPassportAccess(admin,userClient,user.id);
 
     if(action==="list"){
       const filters=[`owner_id.eq.${user.id}`,`requester_id.eq.${user.id}`];
       if(passportIds.size){const list=[...passportIds].join(",");filters.push(`passport_id.in.(${list})`,`requester_passport_id.in.(${list})`)}
+      if(accountIds.size){const list=[...accountIds].join(",");filters.push(`archived_provider_account_id.in.(${list})`,`archived_requester_account_id.in.(${list})`)}
       const {data,error}=await admin.from("atlas_requests").select(requestFields).or(filters.join(",")).order("last_message_at",{ascending:false}).limit(150);
       if(error)throw error;
-      return json({flows:await enrichFlows(admin,data||[],user.id,passportIds)});
+      return json({flows:await enrichFlows(admin,data||[],user.id,passportIds,accountIds)});
     }
 
     if(action==="remove_conversations"||action==="archive_conversations"){
@@ -149,12 +151,12 @@ Deno.serve(async request=>{
       if(!ids.length||ids.length>150||ids.some(id=>! /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))||(action==="remove_conversations"?!["me","everyone"].includes(scope):typeof body.archived!=="boolean")){
         return json({error:"invalid-conversation-selection"},400);
       }
-      const {data,error}=await admin.from("atlas_requests").select("id,owner_id,requester_id,passport_id,requester_passport_id").in("id",ids);
+      const {data,error}=await admin.from("atlas_requests").select("id,owner_id,requester_id,passport_id,requester_passport_id,archived_provider_account_id,archived_requester_account_id").in("id",ids);
       if(error)throw error;
       const providerIds:string[]=[],requesterIds:string[]=[];
       if(data.length!==ids.length)return json({error:"forbidden"},403);
       for(const flow of data){
-        const side=viewerSide(flow,user.id,passportIds);
+        const side=viewerSide(flow,user.id,passportIds,accountIds);
         if(!side)return json({error:"forbidden"},403);
         (side==="provider"?providerIds:requesterIds).push(flow.id);
       }
@@ -170,9 +172,9 @@ Deno.serve(async request=>{
       const requestId=String(body?.requestId||"").trim();
       const {data:flow,error}=await admin.from("atlas_requests").select(requestFields).eq("id",requestId).maybeSingle();
       if(error)throw error;
-      if(!flow||!viewerSide(flow,user.id,passportIds))return json({error:"forbidden"},403);
-      if(inboxRemoved(flow,viewerSide(flow,user.id,passportIds)!))return json({error:"conversation-removed"},410);
-      const [enriched]=await enrichFlows(admin,[flow],user.id,passportIds);
+      if(!flow||!viewerSide(flow,user.id,passportIds,accountIds))return json({error:"forbidden"},403);
+      if(inboxRemoved(flow,viewerSide(flow,user.id,passportIds,accountIds)!))return json({error:"conversation-removed"},410);
+      const [enriched]=await enrichFlows(admin,[flow],user.id,passportIds,accountIds);
       const {data:messages,error:messageError}=await admin.from("atlas_request_messages").select("id,request_id,sender_id,sender_side,body,created_at,read_at").eq("request_id",requestId).order("created_at",{ascending:true});
       if(messageError)throw messageError;
       return json({flow:enriched,messages:messages||[]});
@@ -187,7 +189,7 @@ Deno.serve(async request=>{
       if(!message)return json({error:"message-required"},400);
       if(passportIds.has(passportId))return json({error:"own-passport-request"},400);
       if(requesterPassportId&&!passportIds.has(requesterPassportId))return json({error:"requester-passport-forbidden"},403);
-      const {data:passport,error:passportError}=await admin.from("atlas_passports").select("id,owner_id,display_name").eq("id",passportId).maybeSingle();
+      const {data:passport,error:passportError}=await admin.from("atlas_passports").select("id,owner_id,display_name").eq("id",passportId).is("archived_at",null).maybeSingle();
       if(passportError)throw passportError;
       if(!passport)return json({error:"passport-not-found"},404);
       let duplicateQuery=admin.from("atlas_requests").select(requestFields).eq("passport_id",passport.id).is("opportunity_id",null).eq("request_kind","passport_message").in("status",activeStatuses);
@@ -362,7 +364,7 @@ Deno.serve(async request=>{
     const {data:flow,error:flowError}=await admin.from("atlas_requests").select(requestFields).eq("id",requestId).maybeSingle();
     if(flowError)throw flowError;
     if(!flow)return json({error:"request-not-found"},404);
-    const side=viewerSide(flow,user.id,passportIds);
+    const side=viewerSide(flow,user.id,passportIds,accountIds);
     if(!side)return json({error:"forbidden"},403);
 
     if(action==="open_room"){

@@ -57,7 +57,8 @@ Deno.serve(async req=>{
   const service=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const today=new Date().toISOString().slice(0,10);
   const {data:needs,error}=await service.from("atlas_needs")
-    .select("id,passport_id,owner_id,group_key,item_key,description,quantity,unit,needed_from,needed_until,status,created_at")
+    .select("id,passport_id,owner_id,group_key,item_key,description,quantity,unit,needed_from,needed_until,status,created_at,atlas_passports!inner(archived_at)")
+    .is("atlas_passports.archived_at",null)
     .eq("status","not_received")
     .gte("needed_until",today)
     .neq("owner_id",user.id)
