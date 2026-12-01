@@ -37,8 +37,8 @@ export default function Header({lang,setLang,inboxUnread=0}){
   const items=[
     {to:"/needs",label:l.needs,icon:HeartHandshake},
     {to:"/profile",label:l.profile,icon:IdCard},
-    {to:"/messages",label:l.messages,icon:MessagesSquare,badge:inboxUnread},
-    {to:"/matches",label:l.solutions,icon:CheckCircle2}
+    {to:"/matches",label:l.solutions,icon:CheckCircle2},
+    {to:"/messages",label:l.messages,icon:MessagesSquare,badge:inboxUnread}
   ];
 
   return <header className="atlasTopbarV3">
