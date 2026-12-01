@@ -11,7 +11,11 @@ const activeStatuses=["pending","accepted","provided"];
 
 function json(data:unknown,status=200){return new Response(JSON.stringify(data),{status,headers:{...corsHeaders,"Content-Type":"application/json"}})}
 function randomHex(bytes:number){const value=crypto.getRandomValues(new Uint8Array(bytes));return Array.from(value,b=>b.toString(16).padStart(2,"0")).join("")}
-function createChatHash(){const roomId=`ATLAS-${randomHex(4).toUpperCase()}`;const secret=randomHex(32).toUpperCase();const expiresAt=Date.now()+3600000;return `#chat-${roomId}-${secret}-${expiresAt}`}
+function createChatHash(){const roomId=`ATLAS-${randomHex(4).toUpperCase()}`;const secret=randomHex(32).toUpperCase();const expiresAt=9999999999999;return `#chat-${roomId}-${secret}-${expiresAt}`}
+function isPersistentChatHash(hash:unknown){
+  const match=String(hash||"").match(/^#chat-ATLAS-[A-F0-9]{8}-[A-F0-9]{64}-(\d{13})$/i);
+  return Boolean(match&&match[1]==="9999999999999");
+}
 function visibleOpportunityText(value:unknown){
   const raw=String(value||"");
   const marker=raw.indexOf("ATLAS_META:");
@@ -358,6 +362,22 @@ Deno.serve(async request=>{
     if(!flow)return json({error:"request-not-found"},404);
     const side=viewerSide(flow,user.id,passportIds);
     if(!side)return json({error:"forbidden"},403);
+
+    if(action==="open_room"){
+      if(!["accepted","provided","completed"].includes(flow.status))return json({error:"request-not-active"},409);
+      if(isPersistentChatHash(flow.chat_hash))return json({chatHash:flow.chat_hash});
+      const chatHash=createChatHash();
+      let update=admin.from("atlas_requests").update({chat_hash:chatHash})
+        .eq("id",flow.id).in("status",["accepted","provided","completed"]);
+      update=flow.chat_hash?update.eq("chat_hash",flow.chat_hash):update.is("chat_hash",null);
+      const {data,error}=await update.select("chat_hash").maybeSingle();
+      if(error)throw error;
+      if(data)return json({chatHash:data.chat_hash});
+      const {data:current,error:readError}=await admin.from("atlas_requests").select("status,chat_hash").eq("id",flow.id).maybeSingle();
+      if(readError)throw readError;
+      if(current&&["accepted","provided","completed"].includes(current.status)&&isPersistentChatHash(current.chat_hash))return json({chatHash:current.chat_hash});
+      return json({error:"request-not-active"},409);
+    }
 
     if((action==="message"||action==="mark_read")&&inboxRemoved(flow,side))return json({error:"conversation-removed"},410);
     if(action==="message"){

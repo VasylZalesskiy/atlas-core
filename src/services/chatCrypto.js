@@ -4,6 +4,7 @@ export function randomHex(bytes=16){
 }
 
 export const CHAT_ROOM_TTL_MS=60*60*1000;
+export const PERSISTENT_CHAT_EXPIRY=9999999999999;
 
 export function createChatRoom(now=Date.now()){
   const roomCode=randomHex(8).toUpperCase();

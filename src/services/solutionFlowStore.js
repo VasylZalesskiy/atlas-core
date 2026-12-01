@@ -70,6 +70,10 @@ export async function removeSolutionConversations(requestIds,scope){
   return invoke("remove_conversations",{requestIds,scope});
 }
 
+export async function openSolutionRoom(requestId){
+  return invoke("open_room",{requestId});
+}
+
 export async function loadSolutionThread(requestId){
   return invoke("thread",{requestId});
 }

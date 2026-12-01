@@ -1,3 +1,4 @@
+import SolutionRoomButton from "../components/SolutionRoomButton";
 import {useEffect,useMemo,useState} from "react";
 import {Archive,ArrowRight,Check,CheckCircle2,Clock3,HeartHandshake,IdCard,MapPin,MessageCircle,PackageCheck,PackageSearch,RefreshCw,Search,Sparkles,X} from "lucide-react";
 import {Link,useNavigate,useSearchParams} from "react-router-dom";
@@ -271,7 +272,7 @@ export default function MatchSearch({lang="uk"}){
             {!flow.inbox_removed&&<Link className="matchAction secondaryAction" to={`/messages?thread=${flow.id}`}><MessageCircle size={16}/>{uk?"Повідомлення":"Messages"}{Number(flow.unread_count)>0?` · ${flow.unread_count}`:""}</Link>}
             {flow.status==="pending"&&!flow.is_initiator&&<><button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"accept")}><CheckCircle2 size={16}/>{uk?"Прийняти":"Accept"}</button><button className="matchAction secondaryAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"decline")}><X size={16}/>{uk?"Відхилити":"Decline"}</button></>}
             {flow.status==="pending"&&flow.is_initiator&&<button className="matchAction secondaryAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"cancel")}><X size={16}/>{uk?"Скасувати":"Cancel"}</button>}
-            {["accepted","provided"].includes(flow.status)&&flow.chat_hash&&<Link className="matchAction" to={`/chat${flow.chat_hash}`}><MessageCircle size={16}/>{uk?"Відкрити кімнату":"Open room"}</Link>}
+            {["accepted","provided","completed"].includes(flow.status)&&<SolutionRoomButton flowId={flow.id} uk={uk} onError={setError} className="matchAction actionButton"><MessageCircle size={16}/>{uk?"Відкрити кімнату":"Open room"}</SolutionRoomButton>}
             {["accepted","provided"].includes(flow.status)&&!flow.chat_hash&&flow.owner_contact&&flow.role==="need_owner"&&<span className="flowContact">{uk?"Контакт":"Contact"}: {flow.owner_contact}</span>}
             {flow.status==="accepted"&&flow.role==="provider"&&<button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"provided")}><PackageCheck size={16}/>{uk?"Я надав / виконав":"I provided / completed"}</button>}
             {["accepted","provided"].includes(flow.status)&&flow.role==="need_owner"&&<button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"complete")}><CheckCircle2 size={16}/>{uk?"Отримано · завершити":"Received · complete"}</button>}

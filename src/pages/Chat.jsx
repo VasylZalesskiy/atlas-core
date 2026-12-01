@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Copy,Headphones,LockKeyhole,LogOut,Mic,MicOff,Phone,PhoneIncoming,PhoneOff,RefreshCw,Send,Share2,ShieldCheck,Timer,Volume2} from "lucide-react";
-import {Link} from "react-router-dom";
+import {Link,useNavigate} from "react-router-dom";
 import supabase from "../services/supabase";
-import {createChatRoom,decryptChatPacket,encryptChatPacket,formatChatHash,importChatKey,isChatRoomExpired,parseChatHash,randomHex} from "../services/chatCrypto";
+import {createChatRoom,decryptChatPacket,encryptChatPacket,formatChatHash,importChatKey,isChatRoomExpired,parseChatHash,PERSISTENT_CHAT_EXPIRY,randomHex} from "../services/chatCrypto";
 
 const rtcConfig={
   iceServers:[
@@ -31,10 +31,12 @@ function waitForIce(peer){
 }
 
 export default function Chat(){
+  const navigate=useNavigate();
   const [roomId,setRoomId]=useState("");
   const [roomSecret,setRoomSecret]=useState("");
   const [roomExpiresAt,setRoomExpiresAt]=useState(0);
   const [remainingMs,setRemainingMs]=useState(0);
+  const persistentRoom=roomExpiresAt===PERSISTENT_CHAT_EXPIRY;
   const [roomExpired,setRoomExpired]=useState(false);
   const [roomClosed,setRoomClosed]=useState(false);
   const [participantCount,setParticipantCount]=useState(0);
@@ -450,7 +452,7 @@ export default function Chat(){
   },[keyReady,reconnectKey,roomId,sendPacket]);
 
   useEffect(()=>{
-    if(!roomExpiresAt||roomExpired)return;
+    if(!roomExpiresAt||roomExpired||persistentRoom)return;
     expiryHandledRef.current=false;
     const update=()=>{
       const left=roomExpiresAt-Date.now();
@@ -476,7 +478,7 @@ export default function Chat(){
     update();
     const timer=window.setInterval(update,1000);
     return()=>window.clearInterval(timer);
-  },[closeAudio,roomExpired,roomExpiresAt,roomId,sendPacket]);
+  },[closeAudio,persistentRoom,roomExpired,roomExpiresAt,roomId,sendPacket]);
 
   useEffect(()=>()=>{
     closeAudio();
@@ -508,7 +510,7 @@ export default function Chat(){
 
   async function shareInvite(){
     if(navigator.share){
-      try{await navigator.share({title:"Запрошення в чат Atlas",text:"Відкрий це запрошення, щоб поговорити зі мною в Atlas. Посилання діє одну годину.",url:inviteUrl()});return}
+      try{await navigator.share({title:"Запрошення в чат Atlas",text:persistentRoom?"Відкрий це запрошення, щоб поговорити зі мною в Atlas.":"Відкрий це запрошення, щоб поговорити зі мною в Atlas. Посилання діє одну годину.",url:inviteUrl()});return}
       catch(error){if(error?.name==="AbortError")return}
     }
     await copyInvite();
@@ -785,7 +787,7 @@ export default function Chat(){
       <span>ATLAS CHAT</span>
       <h1>{roomExpired?"Час кімнати завершився":"Кімнату закрито"}</h1>
       <p>{roomExpired?"Час приватної кімнати завершився.":"Ви вийшли з приватної кімнати."} Atlas не створює архів її повідомлень. Текст розмови й ключ прибрані з поточного екрана. Надіслане запрошення може залишитися у застосунку отримувача.</p>
-      <div className="closedRoomActions"><button className="primary" type="button" onClick={createNewRoom}>Створити нову кімнату</button><Link className="secondary" to="/">На головну</Link></div>
+      <div className="closedRoomActions"><button className="primary" type="button" onClick={createNewRoom}>Створити нову кімнату</button>{window.history.state?.idx>0?<button type="button" className="secondary" onClick={()=>navigate(-1)}>Назад</button>:<Link className="secondary" to="/matches">До рішень</Link>}</div>
     </div>
   </section></main>;
 
@@ -796,12 +798,12 @@ export default function Chat(){
         <div><strong>{peerOnline?peerName:"Приватна кімната"}</strong><span>{connectionText}</span><small>{roomId||"Створюємо…"} · {participantCount}/2</small></div>
       </div>
       <div className="messengerRoomActions">
-        <div className="roomTimer" title="Час до закриття кімнати"><Timer size={16}/><strong>{roomTimeLeft(remainingMs)}</strong></div>
+        {!persistentRoom&&<div className="roomTimer" title="Час до закриття кімнати"><Timer size={16}/><strong>{roomTimeLeft(remainingMs)}</strong></div>}
         <button type="button" className="leaveRoomButton" onClick={leaveRoom} title="Вийти із кімнати"><LogOut size={19}/><span>Вийти</span></button>
       </div>
     </header>
 
-    <div className="securityStrip compact"><ShieldCheck size={21}/><div><strong>Захист розмови · наскрізне шифрування</strong><span>Без архіву повідомлень у Atlas · кімната діє до 1 години.</span></div></div>
+    <div className="securityStrip compact"><ShieldCheck size={21}/><div><strong>Захист розмови · наскрізне шифрування</strong><span>{persistentRoom?"Кімната рішення без таймера · повідомлення кімнати без архіву.":"Без архіву повідомлень у Atlas · кімната діє до 1 години."}</span></div></div>
 
     <label className="chatName"><span>Ваше ім’я</span><input maxLength={40} value={displayName} onChange={event=>setDisplayName(event.target.value)} placeholder="Наприклад: Василь"/></label>
 

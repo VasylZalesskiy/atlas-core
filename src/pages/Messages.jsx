@@ -1,3 +1,4 @@
+import SolutionRoomButton from "../components/SolutionRoomButton";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowLeft,CheckCircle2,Clock3,Inbox,MessageCircle,PackageCheck,Phone,RefreshCw,Send,X} from "lucide-react";
 import {Link,useSearchParams} from "react-router-dom";
@@ -265,10 +266,10 @@ export default function Messages({lang="uk"}){
             <div ref={messagesEndRef}/>
           </div>
 
-          {(["accepted","provided"].includes(thread.status))&&<div className="threadProgressActions">
-            {thread.chat_hash&&<Link to={`/chat${thread.chat_hash}`}><Phone size={16}/>{uk?"Чат і дзвінок":"Chat and call"}</Link>}
+          {(["accepted","provided","completed"].includes(thread.status))&&<div className="threadProgressActions">
+            <SolutionRoomButton flowId={thread.id} uk={uk} onError={setError}><Phone size={16}/>{uk?"Чат і дзвінок":"Chat and call"}</SolutionRoomButton>
             {thread.status==="accepted"&&thread.viewer_side==="provider"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action("provided")}><PackageCheck size={16}/>{uk?"Я надав / виконав":"I provided it"}</button>}
-            {thread.viewer_side==="need_owner"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action("complete")}><CheckCircle2 size={16}/>{uk?"Отримано · завершити":"Received · complete"}</button>}
+            {thread.status!=="completed"&&thread.viewer_side==="need_owner"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action("complete")}><CheckCircle2 size={16}/>{uk?"Отримано · завершити":"Received · complete"}</button>}
             <button type="button" className="cancel" disabled={Boolean(busy)} onClick={()=>action("cancel")}>{uk?"Скасувати":"Cancel"}</button>
           </div>}
 
