@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from "react";
-import {ArrowRight,Check,CheckCircle2,Clock3,HeartHandshake,IdCard,MapPin,MessageCircle,PackageCheck,PackageSearch,RefreshCw,Search,Sparkles,X} from "lucide-react";
+import {Archive,ArrowRight,Check,CheckCircle2,Clock3,HeartHandshake,IdCard,MapPin,MessageCircle,PackageCheck,PackageSearch,RefreshCw,Search,Sparkles,X} from "lucide-react";
 import {Link,useNavigate,useSearchParams} from "react-router-dom";
 import {loadMyPassport} from "../services/passportStore";
 import {searchPassportProfiles} from "../services/passportSearch";
@@ -241,7 +241,7 @@ export default function MatchSearch({lang="uk"}){
       <div className="flowActions" role="group" aria-label={uk?"Роль у рішенні":"Solution role"}>
         <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="provider"} onClick={()=>setFlowRole("provider")}>{uk?"Я надаю":"I provide"}</button>
         <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="need_owner"} onClick={()=>setFlowRole("need_owner")}>{uk?"Моя потреба":"My need"}</button>
-        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={showFlowArchive} onClick={()=>setShowFlowArchive(value=>!value)}>{uk?"Архів":"Archive"}</button>
+        <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={showFlowArchive} onClick={()=>setShowFlowArchive(value=>!value)}>{showFlowArchive?(uk?"До активних рішень":"Back to active solutions"):(uk?"Архів":"Archive")}</button>
       </div>
       {visibleFlows.length===0&&<div className="matchBlank">{uk?"У цьому списку поки немає рішень.":"There are no solutions in this list yet."}</div>}
       {visibleFlows.map(flow=>{
@@ -253,6 +253,11 @@ export default function MatchSearch({lang="uk"}){
         const closed=["declined","cancelled"].includes(flow.status);
         return <article className={`solutionFlowCard ${closed?"flowClosed":""}`} key={flow.id}>
           <div className="solutionFlowTop"><div><span className="matchFoundBadge">{flow.role==="provider"?(uk?"Я НАДАЮ":"I PROVIDE"):(uk?"МОЯ ПОТРЕБА":"MY NEED")}</span><strong>{title}</strong>{needText&&<small>{uk?"Потреба":"Need"}: {needText}</small>}{counterpart?.display_name&&<div className="solutionCounterpart"><span>{flow.role==="provider"?(uk?"КОМУ НАДАЮ":"RECIPIENT"):(uk?"ХТО ПРОПОНУЄ":"PROVIDER")}</span><b>{counterpart.display_name}</b><em><MapPin size={14}/>{counterpart.city||(uk?"Місто не вказано":"City not specified")}</em></div>}</div><b className={`flowStatus flow-${flow.status}`}>{flowStatus(flow,uk)}</b></div>
+          {activeStatuses.has(flow.status)&&<div className="flowActions">
+            <button type="button" className="matchAction secondaryAction actionButton" onClick={()=>setFlowView(flow,showFlowArchive?"active":"archived")}>
+              <Archive size={16}/>{showFlowArchive?(uk?"Повернути до активних":"Return to active"):(uk?"Додати в архів":"Add to archive")}
+            </button>
+          </div>}
           {!closed&&<div className="flowSteps">{steps.map((label,index)=><div className={index+1<=stage?"done":""} key={label}><span>{index+1<stage?<Check size={13}/>:index+1}</span><small>{label}</small></div>)}</div>}
           <div className="flowActions">
             <Link className="matchAction secondaryAction" to={`/messages?thread=${flow.id}`}><MessageCircle size={16}/>{uk?"Повідомлення":"Messages"}{Number(flow.unread_count)>0?` · ${flow.unread_count}`:""}</Link>
@@ -262,7 +267,6 @@ export default function MatchSearch({lang="uk"}){
             {["accepted","provided"].includes(flow.status)&&!flow.chat_hash&&flow.owner_contact&&flow.role==="need_owner"&&<span className="flowContact">{uk?"Контакт":"Contact"}: {flow.owner_contact}</span>}
             {flow.status==="accepted"&&flow.role==="provider"&&<button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"provided")}><PackageCheck size={16}/>{uk?"Я надав / виконав":"I provided / completed"}</button>}
             {["accepted","provided"].includes(flow.status)&&flow.role==="need_owner"&&<button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"complete")}><CheckCircle2 size={16}/>{uk?"Отримано · завершити":"Received · complete"}</button>}
-            {activeStatuses.has(flow.status)&&<button type="button" className="matchAction secondaryAction actionButton" onClick={()=>setFlowView(flow,showFlowArchive?"active":"archived")}>{showFlowArchive?(uk?"Повернути до активних":"Return to active"):(uk?"В архів":"Archive")}</button>}
             <button type="button" className="flowCancel" onClick={()=>{
               if(window.confirm(uk?"Видалити зі списку рішень на цьому пристрої? Переписка збережеться.":"Remove from the solutions list on this device? The conversation will be kept."))setFlowView(flow,"deleted");
             }}>{uk?"Видалити зі списку":"Remove from list"}</button>
