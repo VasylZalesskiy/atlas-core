@@ -126,9 +126,8 @@ export default function App(){
   return <>
     <Suspense fallback={<RouteLoader/>}>
       {adminRoute?<Routes><Route path="/admin/catalog" element={<CatalogAdmin/>}/><Route path="/admin/stats" element={<ActivityAdmin/>}/><Route path="*" element={<Navigate to="/admin/stats" replace/>}/></Routes>:<PilotGate lang={lang} bypass={location.pathname.startsWith("/share")}>
-        <Header lang={lang} setLang={setLang} inboxUnread={inboxUnread}/>
+        <Header lang={lang} setLang={setLang} inboxUnread={inboxUnread} notifications={backgroundReady&&<Suspense fallback={null}><MatchNotificationBridge lang={lang}/></Suspense>}/>
         <NavigationControls lang={lang}/>
-        {backgroundReady&&<Suspense fallback={null}><MatchNotificationBridge lang={lang}/></Suspense>}
         {solutionRoute&&<SolutionNavigation lang={lang}/>}
         <Routes>
           <Route path="/" element={<ResponsiveHome t={t} lang={lang}/>}/>

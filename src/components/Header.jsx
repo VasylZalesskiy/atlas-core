@@ -10,7 +10,7 @@ const labels={
 
 function copy(lang){return labels[lang]||labels.uk;}
 
-export default function Header({lang,setLang,inboxUnread=0}){
+export default function Header({lang,setLang,inboxUnread=0,notifications}){
   const location=useLocation();
   const l=copy(lang);
   const [hasAccount,setHasAccount]=useState(null);
@@ -59,6 +59,7 @@ export default function Header({lang,setLang,inboxUnread=0}){
 
     <div className="atlasTopbarV3Right">
       <button type="button" className="atlasTopbarV3Action" onClick={share} title={lang==="en"?"Share":"Поділитися"} aria-label={lang==="en"?"Share":"Поділитися"}><Share2 size={18}/></button>
+      {notifications}
       {hasAccount&&<button type="button" className="atlasTopbarV3Action" onClick={logout} disabled={leaving} title={lang==="en"?"Sign out":"Вийти з акаунта"} aria-label={lang==="en"?"Sign out":"Вийти з акаунта"}><LogOut size={18}/></button>}
       <label className="atlasTopbarV3Lang" aria-label="Language">
         <Globe2 size={17}/>

@@ -762,3 +762,7 @@ header{height:76px;padding:0 5vw;display:flex;justify-content:space-between;alig
 .opportunityGroupChoices label{display:inline-flex!important;grid-template-columns:none!important;align-items:center;gap:6px;padding:8px 10px;border:1px solid #dce6df;border-radius:999px;background:#fff;color:#315140;font-size:11px;font-weight:800}
 .opportunityGroupChoices input{width:16px;height:16px;margin:0;accent-color:#0b8447}
 @media(max-width:760px){.opportunityGroupChoices{display:grid;grid-template-columns:1fr}.opportunityGroupChoices label{border-radius:11px}}
+
+@media(max-width:360px){
+  .atlasTopbarV3Brand>em{display:none}
+}

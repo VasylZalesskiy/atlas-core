@@ -1,3 +1,4 @@
+import {createPortal} from "react-dom";
 import {useEffect,useRef,useState} from "react";
 import {Bell,Volume2,VolumeX,X} from "lucide-react";
 import {useNavigate} from "react-router-dom";
@@ -68,11 +69,10 @@ export default function MatchNotificationBridge({lang="uk"}){
   }
 
   return <>
-    <div className="atlasNotifyToolbar">
-      <button className="atlasNotifyButton" onClick={()=>setShowPanel(value=>!value)} aria-label={uk?"Сповіщення Atlas":"Atlas notifications"}>
-        <Bell size={20}/>{unread.length>0&&<span>{unread.length>99?"99+":unread.length}</span>}
-      </button>
-    </div>
+    <button type="button" className="atlasTopbarV3Action atlasNotifyButton" onClick={()=>setShowPanel(value=>!value)} aria-expanded={showPanel} aria-label={uk?"Сповіщення Atlas":"Atlas notifications"} title={uk?"Сповіщення Atlas":"Atlas notifications"}>
+      <Bell size={18}/>{unread.length>0&&<span>{unread.length>99?"99+":unread.length}</span>}
+    </button>
+    {(showToast||showPanel)&&createPortal(<>
     {showToast&&<div className="atlasNotifyToast" role="status"><button className="atlasNotifyToastMain" onClick={()=>openItem(latest)}><strong>{latest.title||(uk?"Нове повідомлення Atlas":"New Atlas notification")}</strong><small>{latest.body||(uk?"Є нове повідомлення":"You have a new notification")}</small></button><button className="atlasNotifyToastClose" onClick={()=>setDismissedToastId(latest.id)} aria-label={uk?"Закрити":"Close"}><X size={16}/></button></div>}
     {showPanel&&<div className="atlasNotifyPanel">
       <div className="atlasNotifyTitleRow"><div><strong>{uk?"Сповіщення Atlas":"Atlas notifications"}</strong><small>{uk?"Керуйте повідомленнями та звуком":"Control alerts and sound"}</small></div><button className="atlasNotifyClose" onClick={()=>setShowPanel(false)}><X size={18}/></button></div>
@@ -82,5 +82,6 @@ export default function MatchNotificationBridge({lang="uk"}){
       <div className="atlasNotifyListTitle">{uk?`Нові повідомлення: ${unread.length}`:`New notifications: ${unread.length}`}</div>
       {unread.length===0?<p>{uk?"Нових сповіщень немає.":"No new notifications."}</p>:unread.slice(0,8).map(item=><button className="atlasNotifyItem" key={item.id} onClick={()=>openItem(item)}><b>{item.title||"Atlas"}</b><span>{item.body||""}</span></button>)}
     </div>}
+    </>,document.body)}
   </>;
 }
