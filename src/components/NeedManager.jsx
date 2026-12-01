@@ -200,7 +200,7 @@ export default function NeedManager({passport,passportId,initialNeeds=emptyNeeds
     {createMode==="free"?<form className="needComposer freeNeedComposer" onSubmit={submitFreeNeed}>
       <div className="needStep">
         <div className="needStepTitle"><span>1</span><div><strong>{uk?"Опишіть, що вам потрібно":"Describe what you need"}</strong><small>{uk?"Пишіть звичайними словами — товар, послугу, допомогу або бізнес-задачу":"Use normal words — a product, service, help, or a business task"}</small></div></div>
-        <label><span>{uk?"Ваша потреба":"Your need"}</span><textarea autoFocus maxLength={1000} required value={freeText} onChange={event=>setFreeText(event.target.value)} placeholder={uk?"Наприклад: Потрібно 20 тонн картоплі з доставкою в Тернопіль наступного тижня":"For example: I need 20 tonnes of potatoes delivered next week"}/></label>
+        <label><span>{uk?"Ваша потреба":"Your need"}</span><textarea autoFocus maxLength={1000} required value={freeText} onChange={event=>setFreeText(event.target.value)} placeholder={uk?"Опишіть, що вам потрібно":"Describe what you need"}/></label>
       </div>
       <div className="needStep">
         <div className="needStepTitle"><span>2</span><div><strong>{uk?"До коли актуально":"Valid until"}</strong><small>{uk?"Після цієї дати Atlas не показуватиме потребу як актуальну":"After this date Atlas will stop treating the need as active"}</small></div></div>

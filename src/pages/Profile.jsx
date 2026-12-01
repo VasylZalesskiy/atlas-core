@@ -82,16 +82,18 @@ export default function Profile({lang="uk"}){
   const addRef=useRef(null),textareaRef=useRef(null);
   const [searchParams,setSearchParams]=useSearchParams();
   const requestedView=searchParams.get("view");
+  const isMyPage=searchParams.get("section")==="page";
   const mobileView=["editor","records","rename","identity"].includes(requestedView)?requestedView:"menu";
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[adding,setAdding]=useState(false),[photoBusy,setPhotoBusy]=useState(false),[busyId,setBusyId]=useState("");
   const [error,setError]=useState(""),[notice,setNotice]=useState(""),[editingIdentity,setEditingIdentity]=useState(false);
+  const [creatingPassport,setCreatingPassport]=useState(false);
   const [showMoreGroups,setShowMoreGroups]=useState(false);
   const [showArchive,setShowArchive]=useState(false);
   const [nameDraft,setNameDraft]=useState("");
   const [accounts,setAccounts]=useState([]),[passports,setPassports]=useState([]),[passport,setPassport]=useState(null),[activeAccountId,setActiveAccountId]=useState(null);
   const [opportunities,setOpportunities]=useState([]),[requests,setRequests]=useState([]),[catalog,setCatalog]=useState({groups:[],items:[]}),[availableGroups,setAvailableGroups]=useState([]);
   const [form,setForm]=useState({entityType:"person",displayName:"",city:"",contact:"",profession:"",skills:""}),[entry,setEntry]=useState(emptyEntry);
-  useEffect(()=>{if(mobileView!=="identity"&&passport)setEditingIdentity(false)},[mobileView,passport?.id]);
+  useEffect(()=>{if(passport)setEditingIdentity(mobileView==="identity")},[mobileView,passport?.id]);
 
   const shareUrl=useMemo(()=>passport?.slug?window.location.origin+"/p/"+passport.slug:"",[passport?.slug]);
   const activeCount=opportunities.filter(i=>i.is_active&&!i.completedAt).length;
@@ -114,7 +116,7 @@ export default function Profile({lang="uk"}){
     if(showLoader)setLoading(true);
     setError("");
     try{
-      const [d,catalogData,groupData]=await Promise.all([loadMyPassport(passportId),loadNeedCatalog().catch(()=>({groups:[],items:[]})),loadMyGroups().catch(()=>[])]);
+      const [d,catalogData,groupData]=await Promise.all([loadMyPassport(passportId,{requireSelection:true}),loadNeedCatalog().catch(()=>({groups:[],items:[]})),loadMyGroups().catch(()=>[])]);
       setCatalog(catalogData);
       setAvailableGroups(groupData||[]);
       await applyPassportData(d);
@@ -125,7 +127,7 @@ export default function Profile({lang="uk"}){
 
   useEffect(()=>{
     let alive=true;
-    Promise.all([loadMyPassport(),loadNeedCatalog().catch(()=>({groups:[],items:[]})),loadMyGroups().catch(()=>[])]).then(async ([d,catalogData,groupData])=>{
+    Promise.all([loadMyPassport(null,{requireSelection:true}),loadNeedCatalog().catch(()=>({groups:[],items:[]})),loadMyGroups().catch(()=>[])]).then(async ([d,catalogData,groupData])=>{
       if(!alive)return;
       setCatalog(catalogData);
       setAvailableGroups(groupData||[]);
@@ -167,8 +169,9 @@ export default function Profile({lang="uk"}){
   async function accountLogin(login,password){await loginAtlasAccount(login,password);await reloadProfile(null,{showLoader:true});window.dispatchEvent(new Event("atlas:account-changed"));setNotice("Вхід виконано. Ваші сторінки завантажено.")}
   async function accountRegister(login,password){await registerAtlasAccount(login,password);await reloadProfile(null,{showLoader:true});window.dispatchEvent(new Event("atlas:account-changed"));setNotice("Доступ створено. Тепер ці сторінки можна відкрити на іншому пристрої за логіном і паролем.")}
   async function accountLogout(){setError("");setNotice("");await logoutAtlasAccount();window.location.replace("/")}
-  async function selectPassport(id){if(!id)return;await reloadProfile(id,{showLoader:true});setEditingIdentity(false);openMobileView("menu");setNotice("")}
+  async function selectPassport(id){if(!id)return;await reloadProfile(id,{showLoader:true});setCreatingPassport(false);setEditingIdentity(false);openMobileView("menu");setNotice("")}
   function createNewPassport(accountId){
+    setCreatingPassport(true);
     setPassport(null);setOpportunities([]);setRequests([]);setEntry(emptyEntry());setForm(blankForm());setEditingIdentity(true);openMobileView("menu");setActiveAccountId(accountId||accounts[0]?.account_id||null);setError("");setNotice("Заповніть дані нової сторінки.");
     try{localStorage.removeItem("atlas-active-passport")}catch{}
   }
@@ -196,7 +199,7 @@ export default function Profile({lang="uk"}){
       const saved=await saveMyPassport({...form,passportId:passport?.id||null,accountId:passport?.account_id||activeAccountId||accounts[0]?.account_id||null});
       if(form.city.trim()){try{localStorage.setItem("atlas-city",form.city.trim())}catch{}}
       await reloadProfile(saved.id);
-      setEditingIdentity(false);openMobileView("menu");
+      setCreatingPassport(false);setEditingIdentity(false);openMobileView("menu");
       setNotice(passport?.id?"Паспорт збережено.":"Нову сторінку Atlas створено.");
     }catch(cause){setError(friendlyError(cause))}finally{setSaving(false)}
   }
@@ -222,7 +225,11 @@ export default function Profile({lang="uk"}){
   return <main className={`page appPage passportMobileView-${mobileView}`}>
     <PassportAccountPanel accounts={accounts} passports={passports} activePassportId={passport?.id||""} onLogin={accountLogin} onRegister={accountRegister} onSelect={selectPassport} onNew={createNewPassport} onLogout={accountLogout}/>
     <section className="profileShell passportPage">
-      <div className={passport?"passportHeading passportDesktopIntro":"passportHeading"}><div><span className="kicker">ATLAS · ПАСПОРТ МОЖЛИВОСТЕЙ</span><h1>{passport?"Ваш Паспорт":"Створіть Паспорт"}</h1><p>Людина або компанія описує, що має, вміє або може надати. Твої можливості — це частинка чиєїсь задачі.</p></div>{passport&&<div className="passportCounter"><strong>{activeCount}</strong><span>активних</span></div>}</div>
+      <div className={passport?"passportHeading passportDesktopIntro":"passportHeading"}><div><h1>Паспорт можливостей та потреб</h1><p>Людина або компанія описує, що має, вміє або може надати. Твої можливості — це частинка чиєїсь задачі.</p></div>{passport&&<div className="passportCounter"><strong>{activeCount}</strong><span>активних</span></div>}</div>
+      {!passport&&passports.length>0&&!creatingPassport?<div>{accounts.length?<p>Виберіть сторінку в меню вище.</p>:<label>Вибрати сторінку <select value="" onChange={event=>selectPassport(event.target.value)}>
+        <option value="" disabled>Виберіть свій паспорт</option>
+        {passports.map(item=><option key={item.id} value={item.id}>{[item.display_name,item.city].filter(Boolean).join(" · ")}</option>)}
+      </select></label>}{error&&<p role="alert">{error}</p>}</div>:<>
       {passport&&<div className="passportMobileMenu">
         <span className="passportMobileKicker">МОЇ МОЖЛИВОСТІ</span>
         <h1>Що можете запропонувати?</h1>
@@ -235,12 +242,14 @@ export default function Profile({lang="uk"}){
         </div>
         <button type="button" className="passportMoreButton" aria-expanded={showMoreGroups} onClick={()=>setShowMoreGroups(value=>!value)}><Plus size={18}/>Інші категорії<ChevronRight size={19}/></button>
         {showMoreGroups&&<div className="passportMoreGroups">{opportunityGroups.filter(group=>!["have","sell","professional","help"].includes(group.value)).map(group=><button type="button" key={group.value} onClick={()=>chooseOpportunityGroup(group.value)}>{group.label}<ChevronRight size={16}/></button>)}</div>}
+        {isMyPage&&<>
         <span className="passportMobileKicker passportMenuLabel">ВАШ ПАСПОРТ</span>
         <button type="button" className="passportMenuRow" onClick={()=>{setEditingIdentity(true);openMobileView("identity")}}><span className="menuIcon"><Pencil size={20}/></span><span><strong>Мої дані</strong><small>Ім’я, місто та приватний контакт</small></span><ChevronRight size={20}/></button>
         <button type="button" className="passportMenuRow" onClick={()=>openMobileView("records")}><span className="menuIcon"><LayoutGrid size={20}/></span><span><strong>Мої записи</strong><small>{opportunities.length-archivedCount} актуальних · {archivedCount} в архіві</small></span><ChevronRight size={20}/></button>
         <Link className="passportMenuRow" to="/needs"><span className="menuIcon"><HeartHandshake size={20}/></span><span><strong>Мої потреби</strong><small>Напишіть будь-яку потребу своїми словами</small></span><ChevronRight size={20}/></Link>
+        </>}
         <Link className="passportMenuRow" to="/matches?mode=opportunity"><span className="menuIcon"><Search size={20}/></span><span><strong>Знайти потреби</strong><small>Пошук запускається лише за вашою командою</small></span><ChevronRight size={20}/></Link>
-        <Link className="passportMenuRow" to="/messages"><span className="menuIcon"><MessagesSquare size={20}/></span><span><strong>Повідомлення</strong><small>{pendingRequests.length?`${pendingRequests.length} нових звернень`:"Ваші розмови"}</small></span>{pendingRequests.length>0&&<b className="passportMenuBadge">{pendingRequests.length>99?"99+":pendingRequests.length}</b>}<ChevronRight size={20}/></Link>
+        {isMyPage&&<Link className="passportMenuRow" to="/messages"><span className="menuIcon"><MessagesSquare size={20}/></span><span><strong>Повідомлення</strong><small>{pendingRequests.length?`${pendingRequests.length} нових звернень`:"Ваші розмови"}</small></span>{pendingRequests.length>0&&<b className="passportMenuBadge">{pendingRequests.length>99?"99+":pendingRequests.length}</b>}<ChevronRight size={20}/></Link>}
       </div>}
       {passport&&mobileView==="rename"&&<section className="passportRenameScreen"><button type="button" className="passportMobileBack" onClick={()=>openMobileView("menu")}><ArrowLeft size={18}/>Можливості</button><h2>Назва сторінки</h2><form onSubmit={savePassportName}><label htmlFor="passport-new-name">Як називатиметься ваша сторінка?</label><input id="passport-new-name" required maxLength={100} value={nameDraft} onChange={e=>setNameDraft(e.target.value)}/><button type="submit" className="primary" disabled={saving||!nameDraft.trim()}>{saving?"Зберігаю…":"Зберегти назву"}</button></form></section>}
       {passport&&editingIdentity&&<button type="button" className="passportMobileBack" onClick={()=>{setEditingIdentity(false);openMobileView("menu")}}><ArrowLeft size={18}/>Можливості</button>}
@@ -252,6 +261,7 @@ export default function Profile({lang="uk"}){
         
       </>}
       {error&&<div className="error">{error}</div>}{notice&&<div className="success">{notice}</div>}
+      </>}
     </section>
   </main>;
 }

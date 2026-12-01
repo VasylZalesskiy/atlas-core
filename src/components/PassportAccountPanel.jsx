@@ -70,7 +70,7 @@ export default function PassportAccountPanel({accounts=[],passports=[],activePas
     <div className="passportSwitcher">
       <label><span>Вибрати сторінку</span>
         <select value={activePassportId||""} onChange={e=>onSelect(e.target.value)}>
-          {passports.length===0&&<option value="">Сторінок ще немає</option>}
+          {!activePassportId&&<option value="" disabled>{passports.length?"Виберіть свій паспорт":"Сторінок ще немає"}</option>}
           {passports.map(item=><option key={item.id} value={item.id}>{item.entity_type==="company"?"🏢":"👤"} {item.display_name}{item.city?(" · "+item.city):""}</option>)}
         </select>
       </label>

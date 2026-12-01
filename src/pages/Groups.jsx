@@ -1,7 +1,7 @@
 import {Building2,DoorOpen,Home,Plus,UsersRound} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {Link,useNavigate,useSearchParams} from "react-router-dom";
-import {createAtlasGroup,joinAtlasGroup,loadGroupIdentity,loadMyGroups} from "../services/groupStore";
+import {createAtlasGroup,joinAtlasGroup,loadGroupIdentity,loadAccessibleGroups} from "../services/groupStore";
 import "../styles/groups.css";
 
 const typeOptions=[
@@ -25,20 +25,23 @@ export default function Groups(){
   const [params,setParams]=useSearchParams();
   const [identity,setIdentity]=useState(null);
   const [groups,setGroups]=useState([]);
+  const [showAll,setShowAll]=useState(false);
+  const visibleGroups=showAll?groups:groups.filter(group=>group.isMember);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [createForm,setCreateForm]=useState({name:"",groupType:"building",description:"",city:""});
   const [inviteCode,setInviteCode]=useState(()=>params.get("join")||"");
 
-  const account=identity?.accounts?.[0]||null;
   const passport=identity?.passport||null;
+  const account=identity?.accounts?.find(item=>item.account_id===passport?.account_id)||null;
   const canUse=Boolean(account&&passport);
 
   async function refresh(){
     setLoading(true);setError("");
     try{
-      const [nextIdentity,nextGroups]=await Promise.all([loadGroupIdentity(),loadMyGroups()]);
+      const nextIdentity=await loadGroupIdentity();
+      const nextGroups=await loadAccessibleGroups(nextIdentity.accounts.map(item=>item.account_id));
       setIdentity(nextIdentity);
       setGroups(nextGroups);
       setCreateForm(current=>({...current,city:current.city||nextIdentity?.passport?.city||""}));
@@ -89,14 +92,14 @@ export default function Groups(){
   return <main className="groupsPage">
     <section className="groupsShell">
       <div className="groupsHeading">
-        <div><span>ATLAS · ГРУПИ</span><h1>Мої групи</h1><p>Об’єднайте користувачів будинку, гуртожитку, команди або спільноти. Можливості залишаються в Паспорті, а група задає коло людей для пошуку.</p></div>
+        <div><span>ATLAS · ГРУПИ</span><h1>Групи</h1><p>Об’єднайте користувачів будинку, гуртожитку, команди або спільноти. Можливості залишаються в Паспорті, а група задає коло людей для пошуку.</p></div>
         <UsersRound size={34}/>
       </div>
 
       {!canUse&&<div className="groupGate">
         <strong>Потрібен вхід у Atlas</strong>
         <p>Щоб створювати групи або вступати до них, увійдіть у свою сторінку Atlas і створіть Паспорт.</p>
-        <Link className="primaryLink" to="/profile">Відкрити «Моя сторінка»</Link>
+        <Link className="primaryLink" to="/profile?section=page">Відкрити «Моя сторінка»</Link>
       </div>}
 
       {canUse&&<>
@@ -120,9 +123,13 @@ export default function Groups(){
         </section>
 
         <section className="groupListSection">
-          <div className="groupSectionTitle"><h2>Ваші групи</h2><span>{groups.length}</span></div>
-          {groups.length===0?<div className="groupEmpty">Груп ще немає. Створіть першу або скористайтеся запрошенням.</div>:
-            <div className="groupCards">{groups.map(group=><Link className="groupCard" key={group.id} to={"/groups/"+group.id}>
+          <div className="groupSectionTitle"><h2>{showAll?"Усі доступні групи":"Мої групи"}</h2><span>{visibleGroups.length}</span></div>
+          <div className="groupTwoCols" role="group" aria-label="Список груп">
+            <button type="button" className="secondary" aria-pressed={showAll} onClick={()=>setShowAll(true)}>Усі доступні групи</button>
+            <button type="button" className="secondary" aria-pressed={!showAll} onClick={()=>setShowAll(false)}>Мої групи</button>
+          </div>
+          {visibleGroups.length===0?<div className="groupEmpty">Груп ще немає. Створіть першу або скористайтеся запрошенням.</div>:
+            <div className="groupCards">{visibleGroups.map(group=><Link className="groupCard" key={group.id} to={"/groups/"+group.id}>
               <div className="groupCardIcon">{group.group_type==="building"?<Building2 size={23}/>:<Home size={23}/>}</div>
               <div><strong>{group.name}</strong><span>{groupTypeLabel.get(group.group_type)||"Група"}{group.city?" · "+group.city:""}</span>{group.description&&<p>{group.description}</p>}</div>
             </Link>)}</div>}

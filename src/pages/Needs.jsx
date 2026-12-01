@@ -16,15 +16,20 @@ export default function Needs({lang="uk"}){
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [passport,setPassport]=useState(null);
+  const [passports,setPassports]=useState([]);
+  const [selectedId,setSelectedId]=useState(null);
   const [needs,setNeeds]=useState([]);
   const [form,setForm]=useState({entityType:"person",displayName:"",city:"",contact:"",profession:"",skills:""});
   const [error,setError]=useState("");
 
   useEffect(()=>{
     let alive=true;
-    loadMyPassport().then(data=>{
+    setLoading(true);
+    setError("");
+    loadMyPassport(selectedId,{requireSelection:true}).then(data=>{
       if(!alive)return;
       setPassport(data.passport);
+      setPassports(data.passports);
       setNeeds(data.needs||[]);
       setForm(value=>({...value,
         entityType:data.passport?.entity_type||"person",
@@ -34,7 +39,7 @@ export default function Needs({lang="uk"}){
       }));
     }).catch(cause=>{if(alive)setError(friendlyError(cause,uk))}).finally(()=>{if(alive)setLoading(false)});
     return()=>{alive=false};
-  },[uk]);
+  },[uk,selectedId]);
 
   async function createPassport(event){
     event.preventDefault();
@@ -47,6 +52,14 @@ export default function Needs({lang="uk"}){
   }
 
   if(loading)return <main className="page appPage needsPage"><section className="needsPageLoading"><HeartHandshake size={28}/><span>{uk?"Відкриваю Паспорт потреб…":"Opening your Needs Passport…"}</span></section></main>;
+
+  if(!passport&&passports.length)return <main className="page appPage needsPage"><section className="needsOnboarding">
+    <label>{uk?"Вибрати сторінку":"Choose a page"} <select value="" onChange={event=>setSelectedId(event.target.value)}>
+      <option value="" disabled>{uk?"Виберіть свій паспорт":"Choose your passport"}</option>
+      {passports.map(item=><option key={item.id} value={item.id}>{[item.display_name,item.city].filter(Boolean).join(" · ")}</option>)}
+    </select></label>
+    {error&&<p role="alert">{error}</p>}
+  </section></main>;
 
   if(!passport)return <main className="page appPage needsPage"><section className="needsOnboarding">
     <div className="needsOnboardingIntro">

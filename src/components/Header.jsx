@@ -66,7 +66,7 @@ export default function Header({lang,setLang,inboxUnread=0}){
           <option value="en">EN</option>
         </select>
       </label>
-      <Link className="atlasTopbarV3Me" to="/profile" aria-label={l.myPage}>
+      <Link className="atlasTopbarV3Me" to="/profile?section=page" aria-label={l.myPage}>
         <UserRound size={17}/><span>{l.myPage}</span>
       </Link>
       {actionNotice&&<span className="atlasTopbarV3Notice" role="status">{actionNotice}</span>}

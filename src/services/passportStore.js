@@ -86,12 +86,14 @@ export async function loadMyPassports(){
 }
 async function enrichRequests(rows){const requests=rows||[];const opportunityIds=[...new Set(requests.map(item=>item.opportunity_id).filter(Boolean))];if(!opportunityIds.length)return requests;const {data,error}=await supabase.from("atlas_opportunities").select("id,kind,text,photo_url,photo_label,photo_task").in("id",opportunityIds);if(error)return requests;const byId=new Map((data||[]).map(item=>[item.id,item]));return requests.map(item=>({...item,opportunity:decodeOpportunity(byId.get(item.opportunity_id)||null)}))}
 
-export async function loadMyPassport(passportId=null){
+export async function loadMyPassport(passportId=null,{requireSelection=false}={}){
   const {user,accounts,passports}=await loadMyPassports();
   let preferred=passportId;
   if(!preferred){try{preferred=localStorage.getItem("atlas-active-passport")||""}catch{}}
-  let passport=passports.find(item=>item.id===preferred)||passports[0]||null;
-  if(passport?.id){try{localStorage.setItem("atlas-active-passport",passport.id)}catch{}}
+  const passport=passports.find(item=>item.id===preferred)
+    ||(!requireSelection||(!preferred&&passports.length===1)?passports[0]:null)
+    ||null;
+  if(passport?.id&&(passport.id===preferred||passports.length===1&&!preferred)){try{localStorage.setItem("atlas-active-passport",passport.id)}catch{}}
   let contact="",opportunities=[],needs=[];
   if(passport?.id){
     const [contactResult,opportunityResult,needResult]=await Promise.all([

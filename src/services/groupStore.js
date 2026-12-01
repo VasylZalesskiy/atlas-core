@@ -23,6 +23,19 @@ export async function loadMyGroups(){
   return data||[];
 }
 
+export async function loadAccessibleGroups(accountIds){
+  await ensureAtlasSession();
+  if(!accountIds.length)return [];
+  const [groups,memberships]=await Promise.all([
+    supabase.from("atlas_groups").select("id,name,group_type,description,city").eq("is_active",true).order("updated_at",{ascending:false}),
+    supabase.from("atlas_group_members").select("group_id").in("account_id",accountIds)
+  ]);
+  if(groups.error)throw groups.error;
+  if(memberships.error)throw memberships.error;
+  const memberIds=new Set((memberships.data||[]).map(item=>item.group_id));
+  return (groups.data||[]).map(group=>({...group,isMember:memberIds.has(group.id)}));
+}
+
 export async function createAtlasGroup({accountId,passportId,name,groupType="community",description="",city=""}){
   await ensureAtlasSession();
   if(!accountId)throw fail("account-required");
