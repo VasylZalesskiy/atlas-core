@@ -54,3 +54,6 @@
   .threadMessages{min-height:0;max-height:52vh}
   .threadComposer{position:static;bottom:auto}
 }
+
+.threadMilestone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:8px 12px;margin:2px auto;border-radius:12px;background:#ecf6ef;color:#29563b;font-size:12px;text-align:center}
+.threadMilestone time{color:#53685b}

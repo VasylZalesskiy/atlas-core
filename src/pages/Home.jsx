@@ -1,3 +1,4 @@
+import HomeGroupsMenu from "../components/HomeGroupsMenu";
 import {useEffect,useState} from "react";
 import {useNavigate} from "react-router-dom";
 import {MapPin,RotateCcw,Search} from "lucide-react";
@@ -7,11 +8,6 @@ import LocationAutocomplete,{rememberedAtlasLocation,rememberAtlasLocation} from
 import {trackAtlas} from "../services/analytics";
 import {getCurrentLocation} from "../services/geolocation";
 import {saveSearchHistory,solutionUrl} from "../services/searchHistory";
-
-const examples={
-  uk:["Болить живіт","Потрібен генератор","Хочу продати овочі","Пробило колесо"],
-  en:["I have stomach pain","I need a generator","I want to sell vegetables","I have a flat tire"]
-};
 
 const localTaskPattern=/поруч|де\s+знайти|потрібен|потрібна|потрібно|купити|придбати|оренду|пробило|болить|лікар|аптек|магазин|майстер|сервіс|таксі|достав|генератор|сьогодні|термінов|nearby|where\s+can\s+i\s+find|need|buy|rent|flat\s+tire|pain|doctor|pharmacy|store|repair|taxi|delivery|today|urgent/i;
 
@@ -102,10 +98,7 @@ export default function Home({t,lang}){
         </small>
       </form>
 
-      <div className="examples" style={{fontSize:12,marginTop:16}}>
-        <span>{t.examples}:</span>
-        {examples[lang].map(example=><button key={example} type="button" onClick={()=>setTask(example)} style={{fontSize:12,padding:"7px 10px"}}>{example}</button>)}
-      </div>
+      <HomeGroupsMenu lang={lang}/>
 
     </section>
   </main>;

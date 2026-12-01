@@ -1,0 +1,8 @@
+.homeGroupsMenu{margin:12px auto 0;text-align:center}
+.homeGroupsMenu>button{display:inline-flex;align-items:center;gap:8px}
+.homeGroupsMenu dialog{width:min(390px,calc(100% - 24px));max-height:70dvh;overflow:auto;padding:18px;border:1px solid #dbe8df;border-radius:20px;color:#183627;text-align:left}
+.homeGroupsMenu dialog::backdrop{background:rgba(21,42,30,.28)}
+.homeGroupsMenu header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.homeGroupsMenu ul{list-style:none;padding:0}
+.homeGroupsMenu a{display:block;padding:10px 0;color:#08743e;font-weight:700}
+@media(max-width:760px){.homeGroupsMenu dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:none;padding-bottom:max(18px,env(safe-area-inset-bottom));border-radius:20px 20px 0 0}}

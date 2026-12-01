@@ -1,3 +1,4 @@
+import HomeGroupsMenu from "./HomeGroupsMenu";
 import {useRef,useState} from "react";
 import {Camera,LoaderCircle,MapPin,RotateCcw,Search,X} from "lucide-react";
 import {useNavigate} from "react-router-dom";
@@ -112,6 +113,7 @@ export default function MobileHome({lang="uk"}){
       </label>
       <button className="mobilePilotGo" type="submit" disabled={!task.trim()||locating||visionBusy}>{locating?<MapPin size={21}/>:<Search size={21}/>}<span>{locating?(uk?"Визначаю місце…":"Finding location…"):(uk?"Знайти рішення":"Find a solution")}</span></button>
     </form>
+    <HomeGroupsMenu lang={lang}/>
 
   </section>;
 }

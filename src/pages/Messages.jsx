@@ -25,7 +25,7 @@ function cleanOpportunity(value){
 function statusLabel(status,uk){
   const labels={
     pending:uk?"Очікує відповіді":"Awaiting reply",
-    accepted:uk?"Домовляєтесь":"In progress",
+    accepted:uk?"Домовилися":"Agreed",
     provided:uk?"Надано":"Provided",
     completed:uk?"Завершено":"Completed",
     declined:uk?"Відхилено":"Declined",
@@ -53,6 +53,21 @@ function formatStamp(value,uk){
   const today=new Date();
   const sameDay=date.toDateString()===today.toDateString();
   return new Intl.DateTimeFormat(uk?"uk-UA":"en-GB",sameDay?{hour:"2-digit",minute:"2-digit"}:{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(date);
+}
+
+function solutionHistory(thread,messages,uk){
+  const milestones=[
+    ["created_at",uk?"Запит надіслано":"Request sent"],
+    ["accepted_at",uk?"Домовилися":"Agreement confirmed"],
+    ["provided_at",uk?"Надавач позначив виконання":"Provider marked as done"],
+    ["completed_at",uk?"Отримувач підтвердив отримання":"Recipient confirmed receipt"],
+    ["cancelled_at",uk?"Рішення скасовано":"Solution cancelled"]
+  ];
+  if(thread.status==="declined")milestones.push(["updated_at",uk?"Запит відхилено":"Request declined"]);
+  return [
+    ...milestones.filter(([field])=>thread[field]).map(([field,label])=>({id:field,label,created_at:thread[field]})),
+    ...messages
+  ].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
 }
 
 export default function Messages({lang="uk"}){
@@ -204,6 +219,7 @@ export default function Messages({lang="uk"}){
     finally{setBusy("")}
   }
 
+  const history=thread?solutionHistory(thread,messages,uk):[];
   const canReply=thread&&openStatuses.has(thread.status);
   const needsResponse=thread?.status==="pending"&&!thread?.is_initiator;
 
@@ -261,16 +277,21 @@ export default function Messages({lang="uk"}){
           {needsResponse&&<div className="threadDecision"><div><Clock3 size={19}/><span><strong>{uk?"Людина чекає на вашу відповідь":"This person is waiting for your reply"}</strong><small>{uk?"Прийміть звернення, щоб підтвердити домовленість.":"Accept the request to confirm the agreement."}</small></span></div><div><button type="button" className="accept" disabled={Boolean(busy)} onClick={()=>action("accept")}><CheckCircle2 size={17}/>{uk?"Прийняти":"Accept"}</button><button type="button" disabled={Boolean(busy)} onClick={()=>action("decline")}><X size={17}/>{uk?"Відхилити":"Decline"}</button></div></div>}
 
           <div className="threadMessages">
-            {messages.map(message=>{const mine=message.sender_side===thread.viewer_side;return <article className={mine?"mine":"theirs"} key={message.id}><p>{message.body}</p><time>{formatStamp(message.created_at,uk)}</time></article>})}
-            {messages.length===0&&<div className="threadBlank">{uk?"Повідомлень ще немає.":"No messages yet."}</div>}
+            {history.map(entry=>{
+              if(entry.label)return <div key={entry.id} className="threadMilestone"><strong>{entry.label}</strong><time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString(uk?"uk-UA":"en-GB",{dateStyle:"medium",timeStyle:"short"})}</time></div>;
+              const mine=entry.sender_side===thread.viewer_side;
+              return <article className={mine?"mine":"theirs"} key={entry.id}><p>{entry.body}</p><time>{formatStamp(entry.created_at,uk)}</time></article>;
+            })}
+            {history.length===0&&<div className="threadBlank">{uk?"Повідомлень ще немає.":"No messages yet."}</div>}
             <div ref={messagesEndRef}/>
           </div>
 
+          {thread.status==="provided"&&thread.viewer_side==="provider"&&<p className="threadClosed">{uk?"Очікуємо підтвердження від отримувача.":"Waiting for confirmation from the recipient."}</p>}
           {(["accepted","provided","completed"].includes(thread.status))&&<div className="threadProgressActions">
             <SolutionRoomButton flowId={thread.id} uk={uk} onError={setError}><Phone size={16}/>{uk?"Чат і дзвінок":"Chat and call"}</SolutionRoomButton>
             {thread.status==="accepted"&&thread.viewer_side==="provider"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action("provided")}><PackageCheck size={16}/>{uk?"Я надав / виконав":"I provided it"}</button>}
-            {thread.status!=="completed"&&thread.viewer_side==="need_owner"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action("complete")}><CheckCircle2 size={16}/>{uk?"Отримано · завершити":"Received · complete"}</button>}
-            <button type="button" className="cancel" disabled={Boolean(busy)} onClick={()=>action("cancel")}>{uk?"Скасувати":"Cancel"}</button>
+            {thread.status!=="completed"&&thread.viewer_side==="need_owner"&&<button type="button" disabled={Boolean(busy)} onClick={()=>action("complete")}><CheckCircle2 size={16}/>{uk?"Підтвердити отримання":"Received · complete"}</button>}
+            {thread.status!=="completed"&&<button type="button" className="cancel" disabled={Boolean(busy)} onClick={()=>action("cancel")}>{uk?"Скасувати":"Cancel"}</button>}
           </div>}
 
           {canReply?<form className="threadComposer" onSubmit={sendMessage}><textarea autoFocus value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent?.isComposing){event.preventDefault();event.currentTarget.form?.requestSubmit()}}} placeholder={uk?"Напишіть повідомлення…":"Write a message…"} maxLength={2000}/><button disabled={busy==="message"||!draft.trim()} aria-label={uk?"Надіслати повідомлення":"Send message"}><Send size={20}/><span>{uk?"Надіслати":"Send"}</span></button></form>:<div className="threadClosed">{uk?"Ця розмова завершена. Повідомлення збережені в історії.":"This conversation is closed. Messages remain in history."}</div>}

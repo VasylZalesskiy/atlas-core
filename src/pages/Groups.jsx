@@ -25,7 +25,7 @@ export default function Groups(){
   const [params,setParams]=useSearchParams();
   const [identity,setIdentity]=useState(null);
   const [groups,setGroups]=useState([]);
-  const [showAll,setShowAll]=useState(false);
+  const [showAll,setShowAll]=useState(()=>params.get("view")==="all");
   const visibleGroups=showAll?groups:groups.filter(group=>group.isMember);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState("");
