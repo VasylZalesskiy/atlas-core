@@ -260,7 +260,7 @@ export default function MatchSearch({lang="uk"}){
           </div>}
           {!closed&&<div className="flowSteps">{steps.map((label,index)=><div className={index+1<=stage?"done":""} key={label}><span>{index+1<stage?<Check size={13}/>:index+1}</span><small>{label}</small></div>)}</div>}
           <div className="flowActions">
-            <Link className="matchAction secondaryAction" to={`/messages?thread=${flow.id}`}><MessageCircle size={16}/>{uk?"Повідомлення":"Messages"}{Number(flow.unread_count)>0?` · ${flow.unread_count}`:""}</Link>
+            {!flow.inbox_removed&&<Link className="matchAction secondaryAction" to={`/messages?thread=${flow.id}`}><MessageCircle size={16}/>{uk?"Повідомлення":"Messages"}{Number(flow.unread_count)>0?` · ${flow.unread_count}`:""}</Link>}
             {flow.status==="pending"&&!flow.is_initiator&&<><button className="matchAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"accept")}><CheckCircle2 size={16}/>{uk?"Прийняти":"Accept"}</button><button className="matchAction secondaryAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"decline")}><X size={16}/>{uk?"Відхилити":"Decline"}</button></>}
             {flow.status==="pending"&&flow.is_initiator&&<button className="matchAction secondaryAction actionButton" disabled={flowBusy===flow.id} onClick={()=>flowAction(flow,"cancel")}><X size={16}/>{uk?"Скасувати":"Cancel"}</button>}
             {["accepted","provided"].includes(flow.status)&&flow.chat_hash&&<Link className="matchAction" to={`/chat${flow.chat_hash}`}><MessageCircle size={16}/>{uk?"Відкрити кімнату":"Open room"}</Link>}

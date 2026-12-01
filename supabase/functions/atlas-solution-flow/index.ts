@@ -6,7 +6,7 @@ const corsHeaders={
   "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods":"POST, OPTIONS"
 };
-const requestFields="id,passport_id,requester_passport_id,opportunity_id,need_id,owner_id,requester_id,requester_name,message,subject,request_kind,status,initiator_id,initiator_side,owner_contact,chat_hash,accepted_at,provided_at,completed_at,cancelled_at,created_at,updated_at,last_message_at";
+const requestFields="id,passport_id,requester_passport_id,opportunity_id,need_id,owner_id,requester_id,requester_name,message,subject,request_kind,status,initiator_id,initiator_side,owner_contact,chat_hash,accepted_at,provided_at,completed_at,cancelled_at,created_at,updated_at,last_message_at,provider_inbox_removed,requester_inbox_removed";
 const activeStatuses=["pending","accepted","provided"];
 
 function json(data:unknown,status=200){return new Response(JSON.stringify(data),{status,headers:{...corsHeaders,"Content-Type":"application/json"}})}
@@ -46,6 +46,10 @@ function viewerSide(flow:any,userId:string,passportIds:Set<string>){
   return null;
 }
 
+function inboxRemoved(flow:any,side:string){
+  return side==="provider"?flow.provider_inbox_removed:flow.requester_inbox_removed;
+}
+
 async function insertMessage(admin:any,flow:any,userId:string,side:string,body:string,createdAt:string){
   const text=String(body||"").trim().slice(0,2000);
   if(!text)throw new Error("message-required");
@@ -83,13 +87,16 @@ async function enrichFlows(admin:any,rows:any[],userId:string,passportIds:Set<st
 
   return visibleRows.map(flow=>{
     const side=viewerSide(flow,userId,passportIds)!;
-    const threadMessages=messagesByRequest.get(flow.id)||[];
+    const removed=inboxRemoved(flow,side);
+    const threadMessages=removed?[]:(messagesByRequest.get(flow.id)||[]);
     const need=needMap.get(flow.need_id)||null;
     const providerPassport=passportMap.get(flow.passport_id)||null;
     const requesterPassport=passportMap.get(flow.requester_passport_id)|| (need?passportMap.get(need.passport_id)||null:null);
     return {
       ...flow,
       viewer_side:side,
+      inbox_removed:removed,
+      message:removed?"":flow.message,
       role:side,
       is_initiator:(flow.initiator_side||((flow.initiator_id||flow.requester_id)===flow.owner_id?"provider":"need_owner"))===side,
       opportunity:opportunityMap.get(flow.opportunity_id)||null,
@@ -131,11 +138,34 @@ Deno.serve(async request=>{
       return json({flows:await enrichFlows(admin,data||[],user.id,passportIds)});
     }
 
+    if(action==="remove_conversations"){
+      const ids=Array.isArray(body?.requestIds)?[...new Set<string>(body.requestIds.filter((id:unknown)=>typeof id==="string"))]:[];
+      const scope=body?.scope;
+      if(!ids.length||ids.length>150||ids.some(id=>! /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))||!["me","everyone"].includes(scope)){
+        return json({error:"invalid-conversation-selection"},400);
+      }
+      const {data,error}=await admin.from("atlas_requests").select("id,owner_id,requester_id,passport_id,requester_passport_id").in("id",ids);
+      if(error)throw error;
+      const providerIds:string[]=[],requesterIds:string[]=[];
+      if(data.length!==ids.length)return json({error:"forbidden"},403);
+      for(const flow of data){
+        const side=viewerSide(flow,user.id,passportIds);
+        if(!side)return json({error:"forbidden"},403);
+        (side==="provider"?providerIds:requesterIds).push(flow.id);
+      }
+      const {error:removeError}=await admin.rpc("atlas_remove_conversations",{
+        provider_ids:providerIds,requester_ids:requesterIds,remove_for_everyone:scope==="everyone"
+      });
+      if(removeError)throw removeError;
+      return json({ok:true});
+    }
+
     if(action==="thread"){
       const requestId=String(body?.requestId||"").trim();
       const {data:flow,error}=await admin.from("atlas_requests").select(requestFields).eq("id",requestId).maybeSingle();
       if(error)throw error;
       if(!flow||!viewerSide(flow,user.id,passportIds))return json({error:"forbidden"},403);
+      if(inboxRemoved(flow,viewerSide(flow,user.id,passportIds)!))return json({error:"conversation-removed"},410);
       const [enriched]=await enrichFlows(admin,[flow],user.id,passportIds);
       const {data:messages,error:messageError}=await admin.from("atlas_request_messages").select("id,request_id,sender_id,sender_side,body,created_at,read_at").eq("request_id",requestId).order("created_at",{ascending:true});
       if(messageError)throw messageError;
@@ -329,6 +359,7 @@ Deno.serve(async request=>{
     const side=viewerSide(flow,user.id,passportIds);
     if(!side)return json({error:"forbidden"},403);
 
+    if((action==="message"||action==="mark_read")&&inboxRemoved(flow,side))return json({error:"conversation-removed"},410);
     if(action==="message"){
       if(!activeStatuses.includes(flow.status))return json({error:"conversation-closed"},409);
       const message=await insertMessage(admin,flow,user.id,side,String(body?.message||""),now);

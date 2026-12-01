@@ -3,6 +3,7 @@ import {ArrowLeft,CheckCircle2,Clock3,Inbox,MessageCircle,PackageCheck,Phone,Ref
 import {Link,useSearchParams} from "react-router-dom";
 import {
   cancelSolutionFlow,
+  removeSolutionConversations,
   completeSolutionFlow,
   loadSolutionFlows,
   loadSolutionThread,
@@ -61,6 +62,8 @@ export default function Messages({lang="uk"}){
   const [selectedId,setSelectedId]=useState(selectedFromUrl);
   const [thread,setThread]=useState(null);
   const [messages,setMessages]=useState([]);
+  const [selecting,setSelecting]=useState(false);
+  const [checkedIds,setCheckedIds]=useState([]);
   const [filter,setFilter]=useState("all");
   const [draft,setDraft]=useState("");
   const [loading,setLoading]=useState(true);
@@ -74,7 +77,7 @@ export default function Messages({lang="uk"}){
     if(!quiet)setLoading(true);
     try{
       const next=await loadSolutionFlows();
-      setFlows(next||[]);
+      setFlows((next||[]).filter(flow=>!flow.inbox_removed));
       setError("");
       try{window.dispatchEvent(new CustomEvent("atlas:inbox-changed",{detail:{unread:(next||[]).reduce((sum,item)=>sum+Number(item.unread_count||0),0)}}))}catch{}
     }catch(cause){if(!quiet)setError(String(cause?.message||cause||"inbox-failed"))}
@@ -92,9 +95,17 @@ export default function Messages({lang="uk"}){
       await markSolutionThreadRead(id).catch(()=>{});
       setFlows(items=>items.map(item=>item.id===id?{...item,...data.flow,unread_count:0}:item));
       try{window.dispatchEvent(new CustomEvent("atlas:inbox-changed"))}catch{}
-    }catch(cause){if(!quiet)setError(String(cause?.message||cause||"thread-failed"))}
+    }catch(cause){
+      if(cause?.message==="conversation-removed"){
+        setThread(null);setMessages([]);setSelectedId(current=>current===id?"":current);
+        setSearchParams(current=>{
+          if(current.get("thread")!==id)return current;
+          const next=new URLSearchParams(current);next.delete("thread");return next;
+        },{replace:true});
+      }else if(!quiet)setError(String(cause?.message||cause||"thread-failed"));
+    }
     finally{if(!quiet)setThreadLoading(false)}
-  },[]);
+  },[setSearchParams]);
 
   useEffect(()=>{refreshFlows()},[refreshFlows]);
   useEffect(()=>{if(selectedId)openThread(selectedId)},[selectedId,openThread]);
@@ -142,6 +153,25 @@ export default function Messages({lang="uk"}){
   function closeThread(){
     setSelectedId("");setThread(null);setMessages([]);setError("");setNotice("");
     setSearchParams(current=>{const next=new URLSearchParams(current);next.delete("thread");return next},{replace:true});
+  }
+
+  async function removeSelected(scope){
+    if(busy||!checkedIds.length)return;
+    const everyone=scope==="everyone";
+    const confirmed=window.confirm(everyone
+      ?(uk?"Прибрати вибрані розмови зі списків обох учасників?":"Remove selected conversations from both inboxes?")
+      :(uk?"Прибрати вибрані розмови лише зі свого списку?":"Remove selected conversations from your inbox?"));
+    if(!confirmed)return;
+    setBusy("remove");setError("");setNotice("");
+    try{
+      await removeSolutionConversations(checkedIds,scope);
+      if(checkedIds.includes(selectedId))closeThread();
+      setFlows(current=>current.filter(flow=>!checkedIds.includes(flow.id)));
+      setCheckedIds([]);setSelecting(false);
+      await refreshFlows({quiet:true});
+      setNotice(uk?"Вибрані розмови видалено зі списку.":"Selected conversations removed from the inbox.");
+    }catch(cause){setError(String(cause?.message||cause||"conversation-removal-failed"))}
+    finally{setBusy("")}
   }
 
   async function sendMessage(event){
@@ -197,9 +227,24 @@ export default function Messages({lang="uk"}){
 
     <div className={`messagesWorkspace ${selectedId?"threadOpen":""}`}>
       <aside className="conversationList">
+        <div className="messagesFilters">
+          <button type="button" disabled={Boolean(busy)} onClick={()=>{setSelecting(value=>!value);setCheckedIds([])}}>
+            {selecting?(uk?"Скасувати вибір":"Cancel selection"):(uk?"Вибрати розмови":"Select conversations")}
+          </button>
+          {selecting&&<>
+            <button type="button" disabled={Boolean(busy)||!checkedIds.length} onClick={()=>removeSelected("me")}>{uk?"Видалити для мене":"Delete for me"}</button>
+            <button type="button" disabled={Boolean(busy)||!checkedIds.length} onClick={()=>removeSelected("everyone")}>{uk?"Видалити для всіх":"Delete for everyone"}</button>
+          </>}
+        </div>
         {loading&&<div className="conversationEmpty"><RefreshCw className="spin" size={20}/>{uk?"Завантажую розмови…":"Loading conversations…"}</div>}
         {!loading&&filteredFlows.length===0&&<div className="conversationEmpty"><Inbox size={24}/><strong>{uk?"Тут поки порожньо":"Nothing here yet"}</strong><span>{uk?"Коли ви напишете людині або хтось звернеться до вас, розмова з’явиться тут.":"A conversation appears here when you contact someone or someone contacts you."}</span></div>}
-        {filteredFlows.map(flow=><button type="button" className={`conversationCard ${selectedId===flow.id?"active":""}`} onClick={()=>selectFlow(flow.id)} key={flow.id}>
+        {filteredFlows.map(flow=>selecting?<label className="conversationCard" key={flow.id}>
+          <input type="checkbox" checked={checkedIds.includes(flow.id)} disabled={Boolean(busy)} onChange={event=>{
+            const checked=event.target.checked;
+            setCheckedIds(ids=>checked?[...ids,flow.id]:ids.filter(id=>id!==flow.id));
+          }}/>
+          <span className="conversationCardCopy"><strong>{counterpartName(flow,uk)}</strong><small>{flowSubject(flow,uk)}</small></span>
+        </label>:<button type="button" className={`conversationCard ${selectedId===flow.id?"active":""}`} onClick={()=>selectFlow(flow.id)} key={flow.id}>
           <span className="conversationAvatar">{counterpartName(flow,uk).slice(0,1).toLocaleUpperCase(uk?"uk-UA":"en-GB")}</span>
           <span className="conversationCardCopy"><span><strong>{counterpartName(flow,uk)}</strong><time>{formatStamp(flow.last_message?.created_at||flow.last_message_at,uk)}</time></span><b>{flowSubject(flow,uk)}</b><small>{flow.last_message?.body||flow.message}</small><em className={`conversationStatus status-${flow.status}`}>{statusLabel(flow.status,uk)}</em></span>
           {Number(flow.unread_count)>0&&<span className="conversationUnread">{flow.unread_count>99?"99+":flow.unread_count}</span>}
