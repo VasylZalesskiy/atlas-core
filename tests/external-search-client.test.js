@@ -27,9 +27,9 @@ test("keeps prepared known-source actions when live commerce pages are unavailab
   };
   try{
     const results=await searchExternalSources(commercePlan,{lang:"uk"});
-    assert.deepEqual(calls,["/api/grounded-search","/api/external-search"]);
+    assert.deepEqual(calls,["/api/external-search"]);
     assert.ok(results.some(item=>item.source_name==="Rozetka"&&item.result_kind==="search_page"));
-    assert.ok(results.some(item=>item.source_name==="Google Maps"&&item.result_kind==="maps_search"));
+    assert.ok(results.every(item=>item.result_kind!=="maps_search"));
   }finally{
     globalThis.fetch=originalFetch;
   }
@@ -38,6 +38,7 @@ test("keeps prepared known-source actions when live commerce pages are unavailab
 test("adds known marketplace actions after a concrete grounded result",async()=>{
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async url=>{
+    if(String(url)==="/api/external-search")return new Response(JSON.stringify({results:[]}));
     assert.equal(String(url),"/api/grounded-search");
     return new Response(JSON.stringify({results:[{
       title:"Горох колотий 1 кг",

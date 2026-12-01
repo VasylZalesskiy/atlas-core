@@ -9,7 +9,7 @@ function concreteOnly(items){
 }
 
 function usefulResults(items){
-  // Result cards must represent a concrete offer/place/answer, not a link to another search.
+  // Include prepared marketplace actions alongside direct results.
   return uniqueResults(concreteOnly(items));
 }
 
@@ -92,30 +92,29 @@ export async function searchExternalSources(plan,{lang="uk",signal}={}){
     });
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
-      const fallback=uniqueResults(marketplaceFallback());
-      if(fallback.length)return fallback;
+      const prepared=withMarketplaceActions([]);
+      if(prepared.length)return prepared;
       const error=new Error(data?.error||"external-search-unavailable");
       error.details=data?.details||"";
       error.status=response.status;
       throw error;
     }
     const results=usefulResults(data?.results);
-    if(results.length)return uniqueResults(results);
-
-    // Paid fallback is used only after the zero-cost live retrieval found no
-    // concrete result. This keeps Luna web-search spend minimal.
-    const grounded=await groundedResults(plan,searches,{lang,signal});
-    if(grounded.length)return uniqueResults(grounded);
-
-    return uniqueResults(marketplaceFallback());
+    if(results.length)return results;
   }catch(error){
     if(error?.name==="AbortError")throw error;
 
-    const grounded=await groundedResults(plan,searches,{lang,signal}).catch(()=>[]);
-    if(grounded.length)return uniqueResults(grounded);
-
-    const fallback=uniqueResults(marketplaceFallback());
-    if(fallback.length)return fallback;
+    // Keep the original error if neither fallback can help.
+    const grounded=await groundedResults(plan,searches,{lang,signal});
+    const results=withMarketplaceActions(grounded);
+    if(results.length)return results;
     throw error;
+  }
+
+  return withMarketplaceActions(await groundedResults(plan,searches,{lang,signal}));
+
+  function withMarketplaceActions(results){
+    const representedSources=new Set(results.map(item=>item.source_name).filter(Boolean));
+    return uniqueResults([...results,...marketplaceFallback().filter(item=>!representedSources.has(item.source_name))]);
   }
 }

@@ -2,6 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {decodeOpportunityText,encodeOpportunityText} from "../src/services/opportunityCodec.js";
 
+const opportunityDefaults={
+  saleQuantity:"",
+  saleUnit:"кг",
+  saleMode:"catalog",
+  saleDescription:"",
+  saleQuantityText:"",
+  validUntil:"",
+  catalogGroupKey:"",
+  catalogItemKey:"",
+  catalogItemName:"",
+  completedAt:"",
+  fulfillmentCount:0,
+  lastFulfilledAt:""
+};
+
 test("opportunity text remains unchanged while Passport metadata round-trips",()=>{
   const entry={
     group:"have",
@@ -20,12 +35,13 @@ test("opportunity text remains unchanged while Passport metadata round-trips",()
   };
   const stored=encodeOpportunityText(entry);
   const decoded=decodeOpportunityText(stored,"share");
-  assert.deepEqual(decoded,entry);
+  assert.deepEqual(decoded,{...opportunityDefaults,...entry});
   assert.ok(stored.length<=1495);
 });
 
 test("legacy opportunities remain readable",()=>{
   assert.deepEqual(decodeOpportunityText("Можу полагодити генератор","help"),{
+    ...opportunityDefaults,
     text:"Можу полагодити генератор",
     group:"help",
     duration:"month",
