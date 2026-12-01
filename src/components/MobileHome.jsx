@@ -43,6 +43,7 @@ export default function MobileHome({lang="uk"}){
     event?.preventDefault?.();
     const value=task.trim();
     if(!value)return;
+    if(value.toLowerCase()==="статистика"){nav("/admin/stats");return;}
     let geoLocation=null;
     if(!where.trim()&&/поруч|де\s+знайти|магазин|аптек|лікар|сервіс|майстер|nearby|where|store|pharmacy|doctor|repair/i.test(value)){
       setLocating(true);

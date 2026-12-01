@@ -32,6 +32,7 @@ export default function Home({t,lang}){
     e.preventDefault();
     const cleanTask=task.trim();
     if(!cleanTask)return;
+    if(cleanTask.toLowerCase()==="статистика"){nav("/admin/stats");return;}
 
     let nextLocation=null;
     if(!where.trim()&&taskMayNeedLocation(cleanTask)){
