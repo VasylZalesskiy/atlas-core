@@ -285,7 +285,7 @@ export default function Messages({lang="uk"}){
           <span className="conversationCardCopy"><span><strong>{counterpartName(flow,uk)}</strong><time>{formatStamp(flow.last_message?.created_at||flow.last_message_at,uk)}</time></span><b>{flowSubject(flow,uk)}</b><small>{flow.last_message?.body||flow.message}</small><em className={`conversationStatus status-${flow.status}`}>{statusLabel(flow.status,uk)}</em></span>
           {Number(flow.unread_count)>0&&<span className="conversationUnread">{flow.unread_count>99?"99+":flow.unread_count}</span>}
         </button>
-          <div className="messagesFilters conversationEntryActions">
+          <div className="conversationEntryActions">
             <button type="button" disabled={Boolean(busy)} onClick={()=>updateConversations([flow.id],flow.inbox_archived?"restore":"archive")}>{flow.inbox_archived?(uk?"Повернути з архіву":"Restore from archive"):(uk?"В архів":"Archive")}</button>
             <button type="button" disabled={Boolean(busy)} onClick={()=>setDeleteIds([flow.id])}>{uk?"Видалити":"Delete"}</button>
           </div>

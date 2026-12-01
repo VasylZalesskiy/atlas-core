@@ -58,7 +58,13 @@
 .threadMilestone{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;padding:8px 12px;margin:2px auto;border-radius:12px;background:#ecf6ef;color:#29563b;font-size:12px;text-align:center}
 .threadMilestone time{color:#53685b}
 
-.conversationListEntry .conversationCard{width:100%}
-.conversationEntryActions{margin:0 8px 8px}
+.conversationListEntry{border-bottom:1px solid #e6ece8}
+.conversationListEntry:has(.conversationCard.active){background:#eff8f2;box-shadow:inset 4px 0 #0c8748}
+.conversationListEntry .conversationCard{padding-bottom:2px;border-bottom:0;box-shadow:none;background:transparent}
+.conversationEntryActions{display:flex;align-items:center;gap:10px;padding:0 14px 8px 69px}
+.conversationEntryActions button{min-height:28px;padding:2px 0;border:0;background:transparent;color:#53685b;line-height:1.2;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.conversationEntryActions button:hover{text-decoration:underline}
+.conversationEntryActions button:last-child{color:#8b4138}
+.conversationEntryActions button:disabled{opacity:.55;cursor:default}
 .conversationDeleteConfirm{display:grid;gap:8px;padding:12px;margin:4px 6px;border:1px solid #dfc7bc;border-radius:12px;background:#fff8f3}
 .conversationDeleteConfirm .messagesFilters{margin:0}
