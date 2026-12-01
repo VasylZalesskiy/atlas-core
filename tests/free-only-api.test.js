@@ -23,7 +23,7 @@ test("pins Atlas to the Gemini model documented for the free tier",()=>{
 });
 
 test("pins Atlas Brain to the current OpenAI provider by default",()=>{
-  assert.equal(OPENAI_AI_MODEL,"gpt-6-sol");
+  assert.equal(OPENAI_AI_MODEL,"gpt-6-luna");
 });
 
 test("Brain never calls Qwen when the OpenAI key is unavailable",async()=>{
@@ -92,7 +92,7 @@ test("Brain uses Gemini fallback only when OpenAI is unavailable",async()=>{
     const res=recorder();
     await brainHandler({method:"POST",body:{query:"100 кг гороху",language:"uk"},headers:{}},res);
     assert.equal(res.statusCode,200);
-    assert.equal(res.body.ai_status,"free-ai");
+    assert.equal(res.body.ai_status,"google-gemini-free-tier");
     assert.equal(res.body.model,"gemini-3.5-flash-lite");
     assert.ok(calls.some(call=>call.url.includes("generativelanguage.googleapis.com")&&call.apiKey==="gemini-free-key"));
     assert.ok(calls.every(call=>!call.url.includes("api.openai.com")));
@@ -112,7 +112,7 @@ test("Brain uses OpenAI Responses as the primary Atlas provider",async()=>{
     qwen:process.env.DASHSCOPE_API_KEY
   };
   process.env.OPENAI_API_KEY="openai-test-key";
-  process.env.OPENAI_MODEL="gpt-6-sol";
+  process.env.OPENAI_MODEL="gpt-6-luna";
   process.env.GEMINI_FREE_TIER_API_KEY="must-not-be-used";
   process.env.DASHSCOPE_API_KEY="must-not-be-used";
   const plan={
@@ -127,7 +127,7 @@ test("Brain uses OpenAI Responses as the primary Atlas provider",async()=>{
   globalThis.fetch=async(url,options={})=>{
     calls.push({url:String(url),headers:options.headers||{},body:JSON.parse(options.body||"{}")});
     if(String(url)==="https://api.openai.com/v1/responses"){
-      return new Response(JSON.stringify({status:"completed",model:"gpt-6-sol",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(plan)}]}]}),{status:200,headers:{"Content-Type":"application/json"}});
+      return new Response(JSON.stringify({status:"completed",model:"gpt-6-luna",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(plan)}]}]}),{status:200,headers:{"Content-Type":"application/json"}});
     }
     throw new Error(`unexpected-url:${url}`);
   };
@@ -136,12 +136,12 @@ test("Brain uses OpenAI Responses as the primary Atlas provider",async()=>{
     await brainHandler({method:"POST",body:{query:"100 кг гороху",language:"uk",location_text:"Тернопіль"},headers:{}},res);
     assert.equal(res.statusCode,200);
     assert.equal(res.body.ai_status,"openai");
-    assert.equal(res.body.model,"gpt-6-sol");
+    assert.equal(res.body.model,"gpt-6-luna");
     assert.equal(calls.length,1);
     assert.equal(calls[0].headers.Authorization,"Bearer openai-test-key");
     assert.equal(calls[0].body.text.format.type,"json_schema");
     assert.equal(calls[0].body.text.format.name,"atlas_brain_plan");
-    assert.equal(calls[0].body.model,"gpt-6-sol");
+    assert.equal(calls[0].body.model,"gpt-6-luna");
   }finally{
     globalThis.fetch=originalFetch;
     if(previous.openai===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous.openai;
@@ -173,7 +173,7 @@ test("Brain prefers OpenAI through Vercel AI Gateway when OIDC is available",asy
   globalThis.fetch=async(url,options={})=>{
     call={url:String(url),headers:options.headers||{},body:JSON.parse(options.body||"{}")};
     return new Response(JSON.stringify({
-      status:"completed",model:"openai/gpt-6-sol",
+      status:"completed",model:"openai/gpt-6-luna",
       output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(plan)}]}]
     }),{status:200,headers:{"Content-Type":"application/json"}});
   };
@@ -184,7 +184,7 @@ test("Brain prefers OpenAI through Vercel AI Gateway when OIDC is available",asy
     assert.equal(res.body.ai_status,"openai");
     assert.equal(call.url,"https://ai-gateway.vercel.sh/v1/responses");
     assert.equal(call.headers.Authorization,"Bearer vercel-oidc-token");
-    assert.equal(call.body.model,"openai/gpt-6-sol");
+    assert.equal(call.body.model,"openai/gpt-6-luna");
   }finally{
     globalThis.fetch=originalFetch;
     if(previous.openai===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous.openai;
@@ -243,7 +243,7 @@ test("external commerce search covers known grocery stores and marketplaces with
     assert.equal(res.statusCode,200);
     assert.equal(res.body.paid_search_disabled,true);
     assert.deepEqual(new Set(res.body.results.map(item=>item.source_name)),new Set([
-      "АТБ","Сільпо","METRO","NOVUS","Auchan","Rozetka","OLX","Prom.ua","Flagma","Google Maps"
+      "АТБ","Сільпо","METRO","NOVUS","Auchan","Rozetka","OLX","Prom.ua","Flagma"
     ]));
   }finally{
     globalThis.fetch=originalFetch;
@@ -278,7 +278,7 @@ test("bulk potato requests work through Brain and external search with digits or
       },searchRes);
       assert.equal(searchRes.statusCode,200,query);
       assert.deepEqual(new Set(searchRes.body.results.map(item=>item.source_name)),new Set([
-        "Flagma","Agro-Ukraine","Agrotorg","Agrotender","OLX","Prom.ua","Google Maps"
+        "Flagma","Agro-Ukraine","Agrotorg","Agrotender","OLX","Prom.ua"
       ]),query);
     }
   }finally{
@@ -288,17 +288,28 @@ test("bulk potato requests work through Brain and external search with digits or
   }
 });
 
-test("paid Google Places API remains disabled even when a key exists",async()=>{
-  const previous=process.env.GOOGLE_MAPS_API_KEY;
-  process.env.GOOGLE_MAPS_API_KEY="must-not-be-used";
+test("Google Places requires a configured key and map links remain available",async()=>{
+  const previousMaps=process.env.GOOGLE_MAPS_API_KEY;
+  const previousPlaces=process.env.GOOGLE_PLACES_API_KEY;
+  delete process.env.GOOGLE_MAPS_API_KEY;
+  delete process.env.GOOGLE_PLACES_API_KEY;
   try{
-    const res=recorder();
-    await googleMapsHandler({method:"GET"},res);
-    assert.equal(res.statusCode,200);
-    assert.equal(res.body.google_maps_key_configured,false);
-    assert.equal(res.body.paid_google_maps_api_disabled,true);
-    assert.equal(res.body.google_maps_links_enabled,true);
+    const withoutKey=recorder();
+    await googleMapsHandler({method:"GET"},withoutKey);
+    assert.equal(withoutKey.statusCode,200);
+    assert.equal(withoutKey.body.google_maps_key_configured,false);
+    assert.equal(withoutKey.body.paid_google_maps_api_disabled,true);
+    assert.equal(withoutKey.body.google_maps_links_enabled,true);
+
+    process.env.GOOGLE_MAPS_API_KEY="configured-test-key";
+    const withKey=recorder();
+    await googleMapsHandler({method:"GET"},withKey);
+    assert.equal(withKey.statusCode,200);
+    assert.equal(withKey.body.google_maps_key_configured,true);
+    assert.equal(withKey.body.paid_google_maps_api_disabled,false);
+    assert.equal(withKey.body.google_maps_links_enabled,true);
   }finally{
-    if(previous===undefined)delete process.env.GOOGLE_MAPS_API_KEY;else process.env.GOOGLE_MAPS_API_KEY=previous;
+    if(previousMaps===undefined)delete process.env.GOOGLE_MAPS_API_KEY;else process.env.GOOGLE_MAPS_API_KEY=previousMaps;
+    if(previousPlaces===undefined)delete process.env.GOOGLE_PLACES_API_KEY;else process.env.GOOGLE_PLACES_API_KEY=previousPlaces;
   }
 });
