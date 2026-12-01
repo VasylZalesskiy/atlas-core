@@ -13,7 +13,6 @@ import {loadSolutionFlows,subscribeSolutionFlowEvents} from "./services/solution
 import {trackAtlasActivity} from "./services/analytics";
 
 const MatchNotificationBridge=lazy(()=>import("./components/MatchNotificationBridge"));
-const VoicePrivacyControl=lazy(()=>import("./components/VoicePrivacyControl"));
 const Home=lazy(()=>import("./pages/Home"));
 const MobileHome=lazy(()=>import("./components/MobileHome"));
 const Profile=lazy(()=>import("./pages/Profile"));
@@ -67,7 +66,6 @@ export default function App(){
   const location=useLocation();
   const adminRoute=location.pathname.startsWith("/admin/");
   const solutionRoute=location.pathname==="/solution";
-  const chatRoute=location.pathname==="/chat";
 
   useEffect(()=>{
     let cancelled=false;
@@ -132,7 +130,6 @@ export default function App(){
         <NavigationControls lang={lang}/>
         {backgroundReady&&<Suspense fallback={null}><MatchNotificationBridge lang={lang}/></Suspense>}
         {solutionRoute&&<SolutionNavigation lang={lang}/>}
-        {chatRoute&&<Suspense fallback={null}><VoicePrivacyControl/></Suspense>}
         <Routes>
           <Route path="/" element={<ResponsiveHome t={t} lang={lang}/>}/>
           <Route path="/solution" element={<Solution t={t} lang={lang}/>}/>
