@@ -60,9 +60,10 @@
 
 .conversationListEntry{border-bottom:1px solid #e6ece8}
 .conversationListEntry:has(.conversationCard.active){background:#eff8f2;box-shadow:inset 4px 0 #0c8748}
-.conversationListEntry .conversationCard{padding-bottom:2px;border-bottom:0;box-shadow:none;background:transparent}
-.conversationEntryActions{display:flex;align-items:center;gap:10px;padding:0 14px 8px 69px}
-.conversationEntryActions button{min-height:28px;padding:2px 0;border:0;background:transparent;color:#53685b;line-height:1.2;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.conversationListEntry .conversationCard{grid-template-columns:44px minmax(0,1fr);column-gap:11px;padding:12px 14px 3px;border-bottom:0;box-shadow:none;background:transparent}
+.conversationEntryFooter{display:grid;justify-items:start;gap:2px;padding:0 14px 7px 69px}
+.conversationEntryActions{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.conversationEntryActions button{min-height:20px;padding:1px 0;border:0;border-radius:0;background:transparent;color:#53685b;line-height:1.2;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .conversationEntryActions button:hover{text-decoration:underline}
 .conversationEntryActions button:last-child{color:#8b4138}
 .conversationEntryActions button:disabled{opacity:.55;cursor:default}
