@@ -1,17 +1,19 @@
 import {useEffect,useState} from "react";
-import {CheckCircle2,Globe2,HeartHandshake,IdCard,LogOut,MessagesSquare,Share2,UserRound} from "lucide-react";
-import {Link,NavLink,useLocation} from "react-router-dom";
+import {CheckCircle2,Globe2,HeartHandshake,IdCard,LogOut,MessageCircle,MessagesSquare,Share2,UserRound} from "lucide-react";
+import {Link,NavLink} from "react-router-dom";
 import {loadAtlasAccounts,logoutAtlasAccount} from "../services/passportStore";
+import AtlasSelect from "./AtlasSelect";
+
+const languages=[{value:"uk",label:"UA"},{value:"en",label:"EN"}];
 
 const labels={
-  uk:{profile:"Можливості",needs:"Потреби",messages:"Повідомлення",solutions:"Рішення",home:"Головна",nav:"Головна навігація",goHome:"На головну",myPage:"Моя сторінка"},
-  en:{profile:"Opportunities",needs:"Needs",messages:"Messages",solutions:"Solutions",home:"Home",nav:"Main navigation",goHome:"Go home",myPage:"My page"}
+  uk:{profile:"Можливості",needs:"Потреби",messages:"Повідомлення",chat:"Чат кімната",solutions:"Рішення",home:"Головна",nav:"Головна навігація",goHome:"На головну",myPage:"Моя сторінка"},
+  en:{profile:"Opportunities",needs:"Needs",messages:"Messages",chat:"Chat room",solutions:"Solutions",home:"Home",nav:"Main navigation",goHome:"Go home",myPage:"My page"}
 };
 
 function copy(lang){return labels[lang]||labels.uk;}
 
 export default function Header({lang,setLang,inboxUnread=0,notifications}){
-  const location=useLocation();
   const l=copy(lang);
   const [hasAccount,setHasAccount]=useState(null);
   const [leaving,setLeaving]=useState(false);
@@ -58,16 +60,14 @@ export default function Header({lang,setLang,inboxUnread=0,notifications}){
     </nav>
 
     <div className="atlasTopbarV3Right">
+      <NavLink to="/chat" className="atlasTopbarV3Action atlasTopbarV3Chat" title={l.chat} aria-label={l.chat}>
+        <MessageCircle size={18}/><span>{l.chat}</span>
+      </NavLink>
       <button type="button" className="atlasTopbarV3Action" onClick={share} title={lang==="en"?"Share":"Поділитися"} aria-label={lang==="en"?"Share":"Поділитися"}><Share2 size={18}/></button>
       {notifications}
       {hasAccount&&<button type="button" className="atlasTopbarV3Action" onClick={logout} disabled={leaving} title={lang==="en"?"Sign out":"Вийти з акаунта"} aria-label={lang==="en"?"Sign out":"Вийти з акаунта"}><LogOut size={18}/></button>}
-      <label className="atlasTopbarV3Lang" aria-label="Language">
-        <Globe2 size={17}/>
-        <select value={lang} onChange={event=>setLang(event.target.value)} aria-label="Language">
-          <option value="uk">UA</option>
-          <option value="en">EN</option>
-        </select>
-      </label>
+      <AtlasSelect className="atlasTopbarV3Lang" items={languages} value={lang} onValueChange={setLang}
+        label={lang==="uk"?"Мова":"Language"} icon={<Globe2 size={17}/>}/>
       <Link className="atlasTopbarV3Me" to="/profile?section=page" aria-label={l.myPage}>
         <UserRound size={17}/><span>{l.myPage}</span>
       </Link>

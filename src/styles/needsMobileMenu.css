@@ -11,6 +11,7 @@
   .needsMobileAvatar{display:grid;place-items:center;flex:none;width:35px;height:35px;border-radius:50%;background:#e0f3e7;color:#087944;font-size:13px;font-weight:900}
   .needsMenuLabel{margin:27px 2px 13px}
   .needsMobileProduct{display:grid;gap:16px;padding:17px;border:1px solid #dce8e0;border-radius:18px;background:#fff}
+  .needsMobileProduct+.needsMobileProduct{margin-top:12px}
   .needsMobileProduct>div{display:flex;align-items:center;gap:15px}
   .needsMobileProduct>div>span:nth-child(2){display:grid;gap:4px}
   .needsMobileProduct strong{font-size:20px;color:#192b22}
@@ -22,7 +23,6 @@
   .needsMobileRow>b{display:grid;place-items:center;min-width:35px;height:35px;border-radius:50%;background:#e9f5ed;color:#087944;font-size:14px}
   .needsMobileRow>svg{color:#087944}
   .needsRowIcon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:11px;background:#e7f5eb;color:#087944}
-  .needsPilotNote{margin:10px 0 15px;padding:18px;border-radius:17px;background:#edf5ef;color:#6b7c72;font-size:12px}
   .needsMobileBack{display:inline-flex;align-items:center;gap:7px;min-height:38px;margin:0 0 20px;padding:0 3px;border:0;background:transparent;color:#087944;font-size:13px;font-weight:800}
   .needsMobileBack svg{width:23px;height:23px;padding:4px;border-radius:50%;background:#eaf5ed}
   .needsMobileCreateTitle{display:grid;gap:4px;margin:0 0 14px}

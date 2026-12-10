@@ -11,14 +11,36 @@ import {searchAtlasNeeds} from "../services/needSearchStore";
 import {getDrivingRoute,openGoogleDirections,searchDestination,searchNearbyPlaces} from "../services/googleMaps";
 import {trackAtlas,trackAtlasActivity} from "../services/analytics";
 import useGeolocation from "../hooks/useGeolocation";
+import {resolveLocationCity} from "../services/geolocation";
 import SearchHistoryList from "../components/SearchHistoryList";
+import AtlasSelect from "../components/AtlasSelect";
 import VoiceTaskInput from "../components/VoiceTaskInput";
 import LocationAutocomplete,{rememberedAtlasLocation,rememberAtlasLocation} from "../components/LocationAutocomplete";
 import {saveSearchHistory} from "../services/searchHistory";
 import {createAvailabilityCheck,loadMyPassport} from "../services/passportStore";
 import {startNeedConversation} from "../services/solutionFlowStore";
+import {isElectricianServiceRequest} from "../../api/_search-utils.js";
 import "../styles/simpleSolution.css";
 import "../styles/solutionChains.css";
+
+const locationErrors={
+  uk:{
+    "permission-denied":"Доступ до геолокації заблоковано. Перевірте дозвіл для сайту в браузері та доступ до геолокації в налаштуваннях пристрою.",
+    "position-unavailable":"Браузер не отримав координати. Перевірте, чи дозволена геолокація в налаштуваннях пристрою, або введіть місто вручну.",
+    "timeout":"Браузер не встиг отримати координати. Спробуйте ще раз або введіть місто вручну.",
+    "insecure-context":"Геолокація доступна через HTTPS або на localhost. Ви також можете ввести місто вручну.",
+    "unsupported":"Цей браузер не підтримує геолокацію. Введіть місто вручну.",
+    "city-lookup":"Координати отримано, але не вдалося визначити місто. Спробуйте ще раз або введіть його вручну."
+  },
+  en:{
+    "permission-denied":"Location access is blocked. Check the site's permission in your browser and location access in your device settings.",
+    "position-unavailable":"The browser could not get your coordinates. Check location access in your device settings or enter your city manually.",
+    "timeout":"The browser took too long to get your coordinates. Try again or enter your city manually.",
+    "insecure-context":"Location is available over HTTPS or on localhost. You can also enter your city manually.",
+    "unsupported":"This browser does not support geolocation. Enter your city manually.",
+    "city-lookup":"Atlas received your coordinates but could not determine your city. Try again or enter it manually."
+  }
+};
 
 function clean(value){return String(value||"").replace(/\s+/g," ").trim()}
 function searchCore(value){
@@ -176,6 +198,7 @@ function internetCandidate(item,index,lang){
     title:item.title,
     description:item.snippet||"",
     url:item.url,
+    phone:item.phone||"",
     priceText:item.price_text||"",
     priceValue:item.price_value==null?"":String(item.price_value),
     priceUnit:item.price_unit||"",
@@ -186,7 +209,7 @@ function internetCandidate(item,index,lang){
     verificationText:item.verification_text||"",
     resultKind:item.result_kind||"source_page",
     googleMapsUrl:item.google_maps_url||"",
-    resolved:["listing","store_option","search_page","web_answer","web_result","official_result"].includes(item.result_kind)
+    resolved:["listing","service_profile","store_option","search_page","web_answer","web_result","official_result"].includes(item.result_kind)
   };
 }
 
@@ -294,6 +317,10 @@ function CandidateAction({candidate,origin,lang}){
     </div>;
   }
   if(candidate.kind==="external"&&candidate.url){
+    if(candidate.resultKind==="service_profile")return <div className="chainActions">
+      {candidate.phone&&<a className="chainAction" href={`tel:${candidate.phone}`}><Phone size={16}/>{lang==="uk"?"Подзвонити":"Call"}</a>}
+      <a className={`chainAction${candidate.phone?" secondaryAction":""}`} href={candidate.url} target="_blank" rel="noreferrer"><ExternalLink size={16}/>{lang==="uk"?`Відкрити на ${candidate.source}`:`Open on ${candidate.source}`}</a>
+    </div>;
     if(candidate.resultKind==="store_option")return <div className="chainActions">
       {candidate.googleMapsUrl&&<a className="chainAction" href={candidate.googleMapsUrl} target="_blank" rel="noreferrer"><Navigation size={16}/>{lang==="uk"?`Маршрут до ${candidate.source}`:`Route to ${candidate.source}`}</a>}
       <a className="chainAction secondaryAction" href={candidate.url} target="_blank" rel="noreferrer"><ExternalLink size={16}/>{lang==="uk"?`Товар в ${candidate.source}`:`Product at ${candidate.source}`}</a>
@@ -386,7 +413,7 @@ function candidatePriority(candidate,task){
     :140+Math.min(40,candidate.matchScore);
   if(candidate?.kind==="passport_history")return 40+Math.min(20,candidate.matchScore);
   if(candidate?.kind==="external"&&candidate.resultKind==="store_option")return 480;
-  if(candidate?.kind==="external"&&candidate.resultKind==="listing")return 450;
+  if(candidate?.kind==="external"&&["listing","service_profile"].includes(candidate.resultKind))return 450;
   if(candidate?.kind==="external"&&["official_result","web_answer","web_result"].includes(candidate.resultKind))return 420;
   if(candidate?.kind==="place")return candidate.resolved?400:190;
   if(candidate?.kind==="direct")return 360;
@@ -405,6 +432,9 @@ function recommendationReason(candidate,lang){
   if(candidate?.kind==="passport")return lang==="uk"
     ?"Збіг знайдено серед можливостей людей і компаній Atlas."
     :"A match was found among Atlas people and companies' capabilities.";
+  if(candidate?.resultKind==="service_profile")return lang==="uk"
+    ?"З майстром можна зв’язатися на сторінці джерела."
+    :"Contact the service provider at the source.";
   if(candidate?.kind==="external"&&["web_answer","official_result","web_result"].includes(candidate.resultKind))return lang==="uk"
     ?"Актуальна відповідь із зовнішнього джерела, яку Atlas знайшов для цього запиту."
     :"A current answer from an external source found by Atlas for this request.";
@@ -424,6 +454,31 @@ function recommendationReason(candidate,lang){
     ?"Магазини поблизу вже відкриті за вашим запитом."
     :"Nearby stores are already opened for your request.";
   return "";
+}
+
+function serviceContactPriority(candidate){
+  if(candidate.source?.toLowerCase()==="kabanchik")return 0;
+  if(candidate.phone)return 2;
+  return 1;
+}
+
+function ExternalResults({results,origin,lang}){
+    return <section className="serviceResultsGrid" aria-labelledby="external-results-heading">
+      <h2 id="external-results-heading" className="externalResultsHeading">{lang==="uk"?"Зовнішній пошук":"External search"}</h2>
+      {results.map(option=><article className="serviceResultCard" key={option.url||option.id}>
+        <span className="solutionKicker">{option.source}</span>
+        <h3>{option.title}</h3>
+        {option.description&&<p>{option.description}</p>}
+        {(option.locationText||option.city||option.priceText||option.quantityText||Number.isFinite(option.distanceKm))&&<div className="chainMeta">
+          {(option.locationText||option.city)&&<span><MapPin size={13}/>{option.locationText||option.city}</span>}
+          {option.priceText&&<span>{option.priceText}</span>}
+          {option.quantityText&&<span>{option.quantityText}</span>}
+          {Number.isFinite(option.distanceKm)&&<span><MapPin size={13}/>{formatDistance(option.distanceKm)}</span>}
+        </div>}
+        {option.verificationText&&<small className="chainVerification">{option.verificationText}</small>}
+        <CandidateAction candidate={option} origin={origin} lang={lang}/>
+      </article>)}
+    </section>;
 }
 
 function ImmediateSolution({candidate,alternatives,origin,lang,stillSearching}){
@@ -529,9 +584,9 @@ export default function Solution({lang}){
   const [passportCity,setPassportCity]=useState(()=>rememberedAtlasLocation());
   const initialWhere=routeWhere||passportCity;
   const [locationDraft,setLocationDraft]=useState(initialWhere);
-  const routeSignature=`${initialTask}
-${initialWhere}`;
-  const previousRouteRef=useRef(routeSignature);
+  const [editingLocation,setEditingLocation]=useState(false);
+  const locationEditorRef=useRef(null);
+  const previousRouteRef=useRef({task:initialTask,where:initialWhere});
   const [task,setTask]=useState(initialTask);
   const [activeTask,setActiveTask]=useState(initialTask);
   const [searchRunId,setSearchRunId]=useState(0);
@@ -558,6 +613,8 @@ ${initialWhere}`;
   const recoveryRunRef=useRef("");
   const [internetError,setInternetError]=useState("");
   const [typedOrigin,setTypedOrigin]=useState(null);
+  const [gpsOrigin,setGpsOrigin]=useState(null);
+  const [cityLookup,setCityLookup]=useState("");
   const [originLoading,setOriginLoading]=useState(false);
   const [originError,setOriginError]=useState("");
   const [sortMode,setSortMode]=useState("recommended");
@@ -567,8 +624,9 @@ ${initialWhere}`;
   const effectiveClarification=plan?.clarification?.required
     ?plan.clarification
     :(externalRequested&&brainReady?genericMoneyClarification(activeTask,lang):null);
-  const geo=useGeolocation(state?.geoLocation||null);
-  const origin=geo.location||typedOrigin;
+  const geo=useGeolocation();
+  const coordinates=geo.location||state?.geoLocation;
+  const origin=gpsOrigin?.label===initialWhere?gpsOrigin:typedOrigin?.label===initialWhere?typedOrigin:null;
 
   useEffect(()=>{
     let alive=true;
@@ -588,15 +646,40 @@ ${initialWhere}`;
   },[initialWhere]);
 
   useEffect(()=>{
-    if(previousRouteRef.current===routeSignature)return;
-    previousRouteRef.current=routeSignature;
+    if(!editingLocation)return;
+    const input=locationEditorRef.current?.querySelector("input");
+    input?.focus();
+    input?.select();
+  },[editingLocation]);
+
+  useEffect(()=>{
+    if(initialWhere||!coordinates)return;
+    const controller=new AbortController();
+    setCityLookup("loading");
+    resolveLocationCity(coordinates,{lang,signal:controller.signal}).then(city=>{
+      if(controller.signal.aborted)return;
+      if(!city){setCityLookup("error");return;}
+      rememberAtlasLocation(city);
+      setGpsOrigin({...coordinates,label:city});
+      setPassportCity(city);
+      setCityLookup("");
+    }).catch(()=>{
+      if(!controller.signal.aborted)setCityLookup("error");
+    });
+    return()=>controller.abort();
+  },[coordinates,initialWhere,lang]);
+
+  useEffect(()=>{
+    const previous=previousRouteRef.current;
+    if(previous.task===initialTask&&previous.where===initialWhere)return;
+    previousRouteRef.current={task:initialTask,where:initialWhere};
     setTask(initialTask);
     setActiveTask(initialTask);
     setTypedOrigin(null);
     setSortMode("recommended");
     setNeedMatches([]);
     setNeedsCheckedGoal("");
-    setExternalRequested(false);
+    if(previous.task!==initialTask)setExternalRequested(false);
     setPlan(createPassportSeedPlan(initialTask,{lang}));
     setBrainReady(false);
     brainRunRef.current="";
@@ -608,7 +691,7 @@ ${initialWhere}`;
     setRecoveryLoading(false);
     recoveryRunRef.current="";
     setSearchRunId(value=>value+1);
-  },[routeSignature,initialTask]);
+  },[initialTask,initialWhere]);
 
   const passportPlan=useMemo(()=>createPassportSeedPlan(activeTask,{lang}),[activeTask,lang]);
   const passportSteps=useMemo(()=>normalizeSteps(passportPlan,activeTask,lang),[passportPlan,activeTask,lang]);
@@ -714,7 +797,6 @@ ${initialWhere}`;
 
     analyzeAtlasQuery(searchCore(activeTask),{
       lang,
-      location:origin||null,
       locationText:initialWhere,
       signal:controller.signal
     })
@@ -738,7 +820,7 @@ ${initialWhere}`;
       .finally(()=>{if(!controller.signal.aborted)setBrainLoading(false)});
 
     return()=>controller.abort();
-  },[activeTask,internalChecked,searchRunId,lang,initialWhere,origin?.latitude,origin?.longitude]);
+  },[activeTask,internalChecked,searchRunId,lang,initialWhere]);
 
   async function ensureOrigin(){
     if(origin)return origin;
@@ -869,7 +951,9 @@ ${initialWhere}`;
           domain:plan?.domain||"",
           solution_scope:plan?.solution_scope||"",
           location_text:initialWhere,
-          external_searches:[{source,mode:"standard",query:internetQuery,reason:step.purpose}]
+          external_searches:plan?.solution_scope==="local_action"&&plannedSources.some(item=>item.source==="web"&&/\bsite:(?:kabanchik\.ua|olx\.ua|list\.in\.ua|top20\.ua|109\.te\.ua)(?=\/|\s|$)/iu.test(item.query))
+            ?plannedSources.filter(item=>item.source==="web")
+            :[{source,mode:"standard",query:internetQuery,reason:step.purpose}]
         },{lang,signal:controller.signal});
         return {stepId:step.id,candidates:results.slice(0,10).map((item,resultIndex)=>internetCandidate(item,resultIndex,lang)),error:false};
       }catch(error){
@@ -897,17 +981,18 @@ ${initialWhere}`;
     return()=>controller.abort();
   },[externalRequested,internalChecked,brainReady,searchScope,stepsKey,activeTask,lang,plan,searchRunId]);
 
-  useEffect(()=>{
-    if(!activeTask||!externalRequested||!internalChecked||!brainReady)return;
-    if(!searchScope)return;
+  const hasPrimaryResult=Boolean(plannedAnswerCandidate?.resolved||plannedDirectCandidate?.resolved||
+    nearbyGroups.some(group=>group.candidates?.some(candidate=>candidate.resolved))||
+    internetGroups.some(group=>group.candidates?.some(candidate=>candidate.resolved)));
+  const manualMapSearch=plan?.solution_scope==="local_action"&&isElectricianServiceRequest(activeTask);
+  const mapSearchUrl="https://www.google.com/maps/search/?api=1&query="+
+    encodeURIComponent(clean([searchCore(activeTask),initialWhere].filter(Boolean).join(" ")));
 
-    const primaryCandidates=[
-      plannedAnswerCandidate,
-      plannedDirectCandidate,
-      ...nearbyGroups.flatMap(group=>group.candidates||[]),
-      ...internetGroups.flatMap(group=>group.candidates||[])
-    ].filter(Boolean);
-    if(primaryCandidates.some(candidate=>candidate.resolved))return;
+  useEffect(()=>{
+    if(!activeTask||!externalRequested||!internalChecked||!brainReady||!searchScope||hasPrimaryResult){
+      setRecoveryLoading(false);
+      return;
+    }
 
     const runKey=`${searchRunId}:${activeTask}:${initialWhere}`;
     if(recoveryRunRef.current===runKey)return;
@@ -922,7 +1007,7 @@ ${initialWhere}`;
         source:"Google Maps",
         title:lang==="uk"?"Показати на карті":"Show on map",
         description:placeQuery,
-        url:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeQuery)}`,
+        url:mapSearchUrl,
         resultKind:"maps_search",
         resolved:false
       },
@@ -938,9 +1023,14 @@ ${initialWhere}`;
       }
     ];
     setRecoveryCandidates(prepared);
+    if(manualMapSearch){
+      setRecoveryLoading(false);
+      return;
+    }
     setRecoveryLoading(true);
 
     const controller=new AbortController();
+    let settled=false;
 
     const withTimeout=async(promiseFactory,ms)=>{
       let timer;
@@ -982,7 +1072,8 @@ ${initialWhere}`;
           original_query:activeTask,
           goal:coreQuery,
           domain:"general",
-          solution_scope:"information",
+          solution_scope:plan?.solution_scope==="local_action"||createFallbackPlan(coreQuery,{lang}).solution_scope==="local_action"
+            ?"local_action":"information",
           location_text:initialWhere,
           external_searches:[{source:"web",mode:"standard",query:placeQuery||coreQuery,reason:"fallback"}]
         },{lang,signal:controller.signal});
@@ -1001,12 +1092,18 @@ ${initialWhere}`;
         if(localResults.length)trackAtlas("Atlas Recovery Local Search Completed",{results:localResults.length,language:lang});
         if(webResults.length)trackAtlas("Atlas Recovery Web Search Completed",{results:webResults.length,language:lang});
       })
-      .finally(()=>{if(!controller.signal.aborted)setRecoveryLoading(false)});
+      .finally(()=>{
+        settled=true;
+        if(!controller.signal.aborted)setRecoveryLoading(false);
+      });
 
-    return()=>controller.abort();
+    return()=>{
+      controller.abort();
+      if(!settled&&recoveryRunRef.current===runKey)recoveryRunRef.current="";
+    };
   },[
     activeTask,externalRequested,internalChecked,brainReady,searchScope,
-    plannedAnswerCandidate,plannedDirectCandidate,nearbyGroups,internetGroups,
+    hasPrimaryResult,manualMapSearch,mapSearchUrl,plan?.solution_scope,
     searchRunId,initialWhere,origin?.latitude,origin?.longitude,lang
   ]);
 
@@ -1052,9 +1149,15 @@ ${initialWhere}`;
   const externalActionableCandidates=actionableCandidates.filter(candidate=>candidate?.kind!=="passport"&&candidate?.kind!=="passport_history");
   const informationMode=plan?.solution_scope==="information";
   const informationCandidates=externalActionableCandidates.filter(candidate=>candidate?.kind==="answer"||(candidate?.kind==="external"&&["official_result","web_answer","web_result"].includes(candidate.resultKind)));
-  const resultPool=informationMode&&informationCandidates.length?informationCandidates:externalActionableCandidates;
+  const serviceCandidates=externalActionableCandidates.filter(candidate=>candidate.resultKind==="service_profile"||candidate.kind==="place");
+  const serviceResults=serviceCandidates.some(candidate=>candidate.resultKind==="service_profile")&&
+    !informationMode&&externalActionableCandidates[0]?.kind!=="direct";
+  const resultPool=serviceResults
+    ?serviceCandidates.sort((a,b)=>serviceContactPriority(b)-serviceContactPriority(a))
+    :informationMode&&informationCandidates.length?informationCandidates:externalActionableCandidates;
   const recommendedCandidate=externalRequested?(resultPool[0]||null):null;
-  const recommendedAlternatives=externalRequested?resultPool.slice(1,10):[];
+  const externalResults=externalRequested?resultPool.filter(item=>item.kind==="external"||item.kind==="place").slice(0,12):[];
+  const atlasResults=externalRequested?resultPool.filter(item=>item.kind==="answer"||item.kind==="direct"):[];
   const structuredPriceCount=rankedCandidates.filter(candidate=>structuredPrice(candidate)).length;
 
   const chains=useMemo(()=>{
@@ -1143,9 +1246,11 @@ ${initialWhere}`;
     launchSearch(task);
   }
 
-  function applyLocationText(){
-    const value=clean(locationDraft);
+  function applyLocationText(label){
+    const value=clean(label);
     if(!value)return;
+    setEditingLocation(false);
+    if(value===initialWhere)return;
     rememberAtlasLocation(value);
     setPassportCity(value);
     const next=new URLSearchParams(searchParams);
@@ -1208,17 +1313,37 @@ ${initialWhere}`;
 
   const externalBusy=nearbyLoading||internetLoading||originLoading||recoveryLoading;
   const internalBusy=passportLoading||needsLoading||Boolean(activeTask&&!internalChecked);
-  const solutionBusy=internalBusy||Boolean(externalRequested&&internalChecked&&!brainReady);
-  const locationText=origin?(initialWhere||(lang==="uk"?"поточна локація":"current location")):(initialWhere||(lang==="uk"?"не визначена":"not set"));
+  const solutionBusy=internalBusy||Boolean(externalRequested&&(!brainReady||!searchScope||externalBusy));
+  const locationText=initialWhere||(lang==="uk"?"не визначена":"not set");
+  const locating=geo.loading||cityLookup==="loading";
+  const locationMessages=locationErrors[lang]||locationErrors.uk;
+  const locationFeedback=geo.error
+    ?locationMessages[geo.error]||locationMessages["position-unavailable"]
+    :locationMessages["city-lookup"];
   const scopeChoiceAvailable=false;
   const informationSearchAvailable=false;
   const healthTask=plan?.domain==="health";
   const hasInternalMatches=internalPassportCandidates.length>0||needMatches.length>0;
   const hasInternalOpportunity=internalPassportCandidates.length>0;
+  const showSearchEmpty=Boolean(!effectiveClarification&&externalRequested&&!hasInternalMatches&&
+    !brainLoading&&!recommendedCandidate&&!solutionBusy&&recoveryRunRef.current);
 
   return <main className="simpleSolutionPage">
     <section className="simpleSolutionShell">
-      <Link className="simpleBack" to="/"><ArrowLeft size={17}/>{lang==="uk"?"Новий пошук":"New search"}</Link>
+      <div className="simpleSearchToolbar">
+        <Link className="simpleBack" to="/"><ArrowLeft size={17}/>{lang==="uk"?"Новий пошук":"New search"}</Link>
+        <div className="simpleLocationRow">
+          <MapPin size={17} aria-hidden="true"/><span>{lang==="uk"?"Локація:":"Location:"}</span><strong>{locationText}</strong>
+          {initialWhere&&<button className="simpleLocationAction" type="button" aria-expanded={editingLocation} onClick={()=>{setLocationDraft(initialWhere);setEditingLocation(open=>!open)}}>{editingLocation?(lang==="uk"?"Скасувати":"Cancel"):(lang==="uk"?"Змінити":"Change")}</button>}
+          {!initialWhere&&<button className="simpleLocationAction" type="button" onClick={ensureOrigin} disabled={locating}>{locating?(lang==="uk"?"Визначаю…":"Locating…"):(lang==="uk"?"Моя геолокація":"My location")}</button>}
+        </div>
+      </div>
+
+      {(!initialWhere||editingLocation)&&<form className="simpleLocationEntry" id="solution-location-editor" ref={locationEditorRef} onSubmit={event=>{event.preventDefault();applyLocationText(locationDraft)}}>
+        <LocationAutocomplete value={locationDraft} onChange={setLocationDraft} onSelect={item=>applyLocationText(item.label)} autoRemember={false} lang={lang} placeholder={lang==="uk"?"Місто, село або країна":"City, village or country"}/>
+        <button type="submit" disabled={!locationDraft.trim()}>{lang==="uk"?"Шукати тут":"Search here"}</button>
+      </form>}
+      {!initialWhere&&!locating&&(geo.error||cityLookup==="error")&&<p className="simpleLocationFeedback" role="status">{locationFeedback}</p>}
 
       <form className="simpleQueryForm" onSubmit={submit}>
         <VoiceTaskInput multiline={false} value={task} onChange={setTask} lang={lang} placeholder={lang==="uk"?"Що вам потрібно?":"What do you need?"}/>
@@ -1229,12 +1354,6 @@ ${initialWhere}`;
         <summary>{lang==="uk"?"Попередні запити":"Previous searches"}</summary>
         <SearchHistoryList lang={lang} compact limit={5} onSelect={item=>launchSearch(item.task,item.where,"history")}/>
       </details>
-
-      <div className="simpleLocationRow">
-        <MapPin size={17}/><span>{lang==="uk"?"Локація:":"Location:"}</span><strong>{locationText}</strong>
-        {!initialWhere&&<div className="simpleLocationEntry"><LocationAutocomplete value={locationDraft} onChange={setLocationDraft} onSelect={()=>window.setTimeout(applyLocationText,0)} lang={lang} placeholder={lang==="uk"?"Місто, село або країна":"City, village or country"}/><button type="button" onClick={applyLocationText} disabled={!locationDraft.trim()}>{lang==="uk"?"Шукати тут":"Search here"}</button></div>}
-        {!origin&&<button className="simpleLocationAction" type="button" onClick={()=>geo.requestLocation()} disabled={geo.loading}>{geo.loading?(lang==="uk"?"Визначаю…":"Locating…"):(lang==="uk"?"Моя геолокація":"My location")}</button>}
-      </div>
 
       <div className="simpleResultsHeader">
         <div>
@@ -1248,7 +1367,11 @@ ${initialWhere}`;
                 :brainLoading
                   ?(lang==="uk"?"Atlas шукає рішення…":"Atlas is finding a solution…")
                   :externalRequested
-                    ?(recommendedCandidate?(lang==="uk"?"Знайдені рішення":"Solutions found"):(lang==="uk"?"Шукаю додаткові варіанти…":"Searching for more options…"))
+                    ?(recommendedCandidate
+                      ?(lang==="uk"?"Знайдені рішення":"Solutions found")
+                      :showSearchEmpty
+                        ?(lang==="uk"?"Нічого конкретного не знайдено":"No concrete results found")
+                        :(lang==="uk"?"Шукаю додаткові варіанти…":"Searching for more options…"))
                     :(lang==="uk"?"Рішення Atlas":"Atlas solution")}
           </h1>
         </div>
@@ -1256,11 +1379,14 @@ ${initialWhere}`;
       </div>
 
       {!Boolean(effectiveClarification)&&plan?.solution_scope==="transaction"&&rankedCandidates.length>1&&<div className="solutionSortBar">
-        <label>{lang==="uk"?"Сортування":"Sort"}<select value={sortMode} onChange={event=>setSortMode(event.target.value)}>
-          <option value="recommended">{lang==="uk"?"Найкраще рішення Atlas":"Best Atlas solution"}</option>
-          <option value="price-asc">{lang==="uk"?"Від найдешевшого":"Lowest price first"}</option>
-          <option value="price-desc">{lang==="uk"?"Від найдорожчого":"Highest price first"}</option>
-        </select></label>
+        <div className="solutionSortControl">
+          <span>{lang==="uk"?"Сортування":"Sort"}</span>
+          <AtlasSelect value={sortMode} onValueChange={setSortMode} label={lang==="uk"?"Сортування":"Sort"} items={[
+            {value:"recommended",label:lang==="uk"?"Найкраще рішення Atlas":"Best Atlas solution"},
+            {value:"price-asc",label:lang==="uk"?"Від найдешевшого":"Lowest price first"},
+            {value:"price-desc",label:lang==="uk"?"Від найдорожчого":"Highest price first"}
+          ]}/>
+        </div>
         {structuredPriceCount<2&&<small>{lang==="uk"?"Цінове сортування з’явиться повністю, коли можливості матимуть ціну за однакову одиницю.":"Price sorting becomes useful when opportunities include comparable unit prices."}</small>}
       </div>}
 
@@ -1342,13 +1468,19 @@ ${initialWhere}`;
         </div>
       </section>}
 
-      {!Boolean(effectiveClarification)&&externalRequested&&recommendedCandidate&&<ImmediateSolution
-        candidate={recommendedCandidate}
-        alternatives={recommendedAlternatives}
+      {!effectiveClarification&&atlasResults.length>0&&<ImmediateSolution
+        candidate={atlasResults[0]}
+        alternatives={atlasResults.slice(1,10)}
         origin={origin}
         lang={lang}
         stillSearching={solutionBusy}
       />}
+      {!effectiveClarification&&externalResults.length>0&&<ExternalResults results={externalResults} origin={origin} lang={lang}/>}
+      {manualMapSearch&&recommendedCandidate&&<div className="solutionEmptyActions">
+        <a className="chainAction" href={mapSearchUrl} target="_blank" rel="noreferrer">
+          <MapPin size={16}/>{lang==="uk"?"Переглянути на мапі":"View on map"}
+        </a>
+      </div>}
 
       {!Boolean(effectiveClarification)&&informationSearchAvailable&&recommendedCandidate&&<div className="searchScopePicker"><div className="scopeHeading"><span>{lang==="uk"?"ДОДАТКОВО":"OPTIONAL"}</span><h2>{lang==="uk"?"Потрібно пошукати ще?":"Search for more?"}</h2><p>{lang==="uk"?"Основну відповідь Atlas уже дав. Додатковий пошук запускається лише за вашим бажанням.":"Atlas already gave the main answer. Additional search runs only if you choose it."}</p></div><div className="scopeButtons" role="group"><button type="button" onClick={()=>chooseSearchScope("nearby")}><MapPin size={21}/><span><strong>{lang==="uk"?"Пошукати поруч":"Search nearby"}</strong><small>{lang==="uk"?"Місця та маршрут":"Places and route"}</small></span></button><button type="button" onClick={()=>chooseSearchScope("internet")}><Globe2 size={21}/><span><strong>{lang==="uk"?"Пошукати ще в інтернеті":"Search more online"}</strong><small>{lang==="uk"?"Додаткові джерела за бажанням":"Optional additional sources"}</small></span></button></div></div>}
 
@@ -1359,13 +1491,18 @@ ${initialWhere}`;
 
       {(searchScope==="nearby"||searchScope==="both")&&!origin&&!originLoading&&<div className="simpleGeoPrompt">
         <div><strong>{healthTask?(lang==="uk"?"Знайти конкретну медичну допомогу й маршрут":"Find concrete medical care and a route"):(lang==="uk"?"Додати варіанти поруч і маршрут":"Add nearby options and a route")}</strong><span>{lang==="uk"?"Координати потрібні лише для пошуку поруч і не зберігаються.":"Coordinates are used only for nearby search and are not stored."}</span></div>
-        <button className="primary" type="button" onClick={ensureOrigin}><MapPin size={18}/>{healthTask?(lang==="uk"?"Знайти допомогу поруч":"Find nearby care"):(lang==="uk"?"Додати мою локацію":"Add my location")}</button>
+        <button className="primary" type="button" onClick={ensureOrigin} disabled={locating}><MapPin size={18}/>{healthTask?(lang==="uk"?"Знайти допомогу поруч":"Find nearby care"):(lang==="uk"?"Додати мою локацію":"Add my location")}</button>
       </div>}
 
       {originError&&<div className="simpleEmpty">{lang==="uk"?"Не вдалося визначити цю локацію. Вкажіть місто на головній сторінці або дозвольте геолокацію.":"Could not resolve this location. Enter a city on the home page or allow geolocation."}</div>}
 
-      {!Boolean(effectiveClarification)&&externalRequested&&!hasInternalMatches&&!brainLoading&&!recommendedCandidate&&!solutionBusy&&recoveryRunRef.current&&<div className="simpleEmpty">
-        {lang==="uk"?"Нічого конкретного не знайдено. Спробуйте уточнити запит або місто.":"No concrete result was found. Try refining the request or location."}
+      {showSearchEmpty&&<div className="simpleEmpty solutionEmptyActions">
+        <span>{plan?.fallback
+          ?(lang==="uk"?"Не вдалося отримати план пошуку від ШІ. Спробуйте повторити запит або вкажіть назву потрібної послуги.":"Atlas could not get a search plan from AI. Try again or enter the name of the service you need.")
+          :(lang==="uk"?"Спробуйте уточнити запит або місто.":"Try refining the request or location.")}</span>
+        {recoveryCandidates.filter(candidate=>["fallback-google-maps","fallback-google-web"].includes(candidate.id)).map(candidate=>
+          <a key={candidate.id} href={candidate.url} target="_blank" rel="noopener noreferrer">{candidate.title}</a>
+        )}
       </div>}
 
 

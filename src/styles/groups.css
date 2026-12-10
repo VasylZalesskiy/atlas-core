@@ -24,12 +24,12 @@
 .groupPanelTitle>div{display:grid;gap:2px}
 .groupPanelTitle strong{font-size:15px}
 .groupPanelTitle small{font-size:10px;color:#6b776f;line-height:1.35}
-.groupPanel label{display:grid;gap:5px}
-.groupPanel label>span{font-size:10px;font-weight:900;color:#526158}
-.groupPanel input,.groupPanel select,.groupPanel textarea,.groupComposer select,.groupComposer textarea{width:100%;border:1px solid #d7e3db;border-radius:11px;background:#fff;font:inherit;outline:none}
-.groupPanel input,.groupPanel select,.groupComposer select{height:42px;padding:0 11px}
+.groupPanel :is(label,.atlasSelectField){display:grid;gap:5px}
+.groupPanel :is(label,.atlasSelectField)>span{font-size:10px;font-weight:900;color:#526158}
+.groupPanel input,.groupPanel .atlasSelectTrigger,.groupPanel textarea,.groupComposer .atlasSelectTrigger,.groupComposer textarea{width:100%;border:1px solid #d7e3db;border-radius:11px;background:#fff;font:inherit;outline:none}
+.groupPanel input,.groupPanel .atlasSelectTrigger,.groupComposer .atlasSelectTrigger{height:42px;padding:0 11px}
 .groupPanel textarea,.groupComposer textarea{min-height:86px;padding:10px 11px;resize:vertical}
-.groupPanel input:focus,.groupPanel select:focus,.groupPanel textarea:focus,.groupComposer select:focus,.groupComposer textarea:focus{border-color:#17844e;box-shadow:0 0 0 3px #e8f5ed}
+.groupPanel input:focus,.groupPanel .atlasSelectTrigger:focus,.groupPanel textarea:focus,.groupComposer .atlasSelectTrigger:focus,.groupComposer textarea:focus{border-color:#17844e;box-shadow:0 0 0 3px #e8f5ed}
 .groupTwoCols{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .groupSectionTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .groupSectionTitle h2{margin:0;display:flex;align-items:center;gap:7px;font-size:18px}

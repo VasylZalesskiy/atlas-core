@@ -1,3 +1,4 @@
+import AtlasSelect from "../components/AtlasSelect";
 import {Building2,DoorOpen,Home,Plus,UsersRound} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {Link,useNavigate,useSearchParams} from "react-router-dom";
@@ -108,7 +109,7 @@ export default function Groups(){
             <div className="groupPanelTitle"><Plus size={20}/><div><strong>Створити групу</strong><small>Наприклад: «Будинок 5» або «Гуртожиток №2»</small></div></div>
             <label><span>Назва</span><input value={createForm.name} onChange={e=>setCreateForm({...createForm,name:e.target.value})} placeholder="Будинок 5" required/></label>
             <div className="groupTwoCols">
-              <label><span>Тип</span><select value={createForm.groupType} onChange={e=>setCreateForm({...createForm,groupType:e.target.value})}>{typeOptions.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+              <div className="atlasSelectField"><span>Тип</span><AtlasSelect label="Тип групи" value={createForm.groupType} onValueChange={groupType=>setCreateForm(current=>({...current,groupType}))} items={typeOptions.map(([value,label])=>({value,label}))}/></div>
               <label><span>Місто / район</span><input value={createForm.city} onChange={e=>setCreateForm({...createForm,city:e.target.value})} placeholder="Тернопіль"/></label>
             </div>
             <label><span>Короткий опис</span><textarea value={createForm.description} onChange={e=>setCreateForm({...createForm,description:e.target.value})} placeholder="Для мешканців нашого будинку"/></label>

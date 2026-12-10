@@ -5,7 +5,8 @@
 .passportArchiveTabs b{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:50%;background:#e5efe8;font-size:11px}
   .passportAccountPanel.logged{padding:0;margin:0 auto 12px;gap:0;box-shadow:none}
   .passportAccountPanel.logged{max-width:760px}
-  .passportAccountMobileToggle{display:flex;align-items:center;gap:9px;width:100%;min-height:46px;padding:10px 14px;border:0;background:#fff;color:#12673d;font-weight:800;text-align:left}
+  .passportAccountMobileToggle{display:flex;align-items:center;gap:9px;width:100%;min-height:46px;padding:10px 14px;border:0;border-radius:inherit;background:transparent;color:#12673d;font-weight:800;text-align:left}
+  .passportAccountMobileToggle:focus-visible{outline:2px solid #087944;outline-offset:-3px}
   .passportAccountMobileToggle span{flex:1}
   .passportAccountMobileToggle svg:last-child{transition:transform .2s}
   .passportAccountPanel.logged.mobileExpanded .passportAccountMobileToggle svg:last-child{transform:rotate(180deg)}
@@ -33,6 +34,7 @@
   .passportMoreButton svg:last-child{margin-left:auto;transition:transform .2s}
   .passportMoreButton[aria-expanded=true] svg:last-child{transform:rotate(90deg)}
   .passportMoreGroups{display:grid;gap:7px;margin-top:8px}
+  .passportMoreButton+.passportMenuRow,.passportMoreGroups+.passportMenuRow{margin-top:12px}
   .passportMoreGroups button{display:flex;justify-content:space-between;align-items:center;min-height:47px;padding:9px 15px;border:1px solid #dce8e0;border-radius:12px;background:#fff;color:#274d38;text-align:left;font-weight:750}
   .passportMenuLabel{margin:27px 2px 11px}
   .passportMenuRow{display:flex;align-items:center;gap:12px;min-height:67px;margin-bottom:10px;padding:10px 14px;border:1px solid #dce8e0;border-radius:17px;background:#fff;color:#192b22;text-align:left;text-decoration:none;cursor:pointer}
@@ -57,16 +59,18 @@
   .passportMobileView-editor .opportunityEditor .sectionTitle span{font-size:12px;letter-spacing:.06em}
   .passportMobileView-editor .opportunityEditor .sectionTitle h2{margin:5px 0 20px;font-size:24px;line-height:1.2;color:#1b2d23}
   .passportMobileView-editor .opportunityFields{gap:19px}
-  .passportMobileView-editor .opportunityFields label{gap:8px}
-  .passportMobileView-editor .opportunityFields label>span,.passportMobileView-editor .durationPicker legend,.passportMobileView-editor .opportunityVisibility legend{font-size:15px;line-height:1.35;color:#273d30;font-weight:800}
-  .passportMobileView-editor .opportunityFields input,.passportMobileView-editor .opportunityFields select,.passportMobileView-editor .opportunityFields textarea{min-height:50px;padding:12px 13px;border-radius:12px;font-size:16px;line-height:1.35;color:#1c2e23}
+  .passportMobileView-editor .opportunityFields :is(label,.atlasSelectField){gap:8px}
+  .passportMobileView-editor .opportunityFields :is(label,.atlasSelectField)>span,.passportMobileView-editor .durationPicker legend,.passportMobileView-editor .opportunityVisibility legend{font-size:15px;line-height:1.35;color:#273d30;font-weight:800}
+  .passportMobileView-editor .opportunityFields input,.passportMobileView-editor .opportunityFields .atlasSelectTrigger,.passportMobileView-editor .opportunityFields textarea{min-height:50px;padding:12px 13px;border-radius:12px;font-size:16px;line-height:1.35;color:#1c2e23}
   .passportMobileView-editor .opportunityFields textarea{min-height:112px;line-height:1.5}
   .passportMobileView-editor .opportunityFields input::placeholder,.passportMobileView-editor .opportunityFields textarea::placeholder{color:#79867d;opacity:1}
   .passportMobileView-editor .opportunityFields small,.passportMobileView-editor .opportunityVisibility small{font-size:12px;line-height:1.45;color:#65776b}
   .passportMobileView-editor .durationPicker button{min-height:43px;padding:9px 14px;font-size:14px}
   .passportMobileView-editor .opportunityVisibility{padding:16px;gap:12px}
-  .passportMobileView-editor .opportunityVisibility>select{width:100%;font-size:16px}
+  .passportMobileView-editor .opportunityVisibility>.atlasSelectTrigger{width:100%;font-size:16px}
   .passportMobileView-editor .opportunityPhotoButton{min-height:49px;font-size:15px}
+  .opportunityPhotoField{display:grid;gap:8px}
+  .opportunityPhotoField>.photoUploadButton{justify-self:start}
   .passportMobileView-editor .opportunityPrice{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:15px}
   .passportMobileView-editor .addOpportunity{min-height:52px;margin-top:24px;font-size:16px;border-radius:13px}
   .passportMobileView-rename .passportRenameScreen{display:block}
@@ -84,3 +88,8 @@
 .saleModePicker button{min-height:48px;padding:10px 14px;border:1px solid #d7e3db;border-radius:12px;background:#fff;color:#405449;font:inherit;font-weight:800;cursor:pointer}
 .saleModePicker button.active{border-color:#0c8748;background:#edf8f1;color:#087442;box-shadow:0 0 0 1px rgba(12,135,72,.08)}
 @media(max-width:420px){.saleModePicker>div{grid-template-columns:1fr}}
+.passportIdentityType{display:grid;gap:7px;min-width:0}
+.passportIdentityType>span{font-size:13px;font-weight:800;color:#35453c}
+.passportIdentityType .atlasSelectTrigger{width:100%;min-height:44px;justify-content:space-between;padding:0 12px;border-color:#d8e3db;border-radius:12px;font-size:inherit}
+.atlasCenterPage > .passportAccountPanel{width:min(100%,1080px)}
+.atlasCenterPage > .profileShell{width:min(100%,760px);margin-block:0}

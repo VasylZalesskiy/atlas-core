@@ -16,6 +16,7 @@
     "mobile:ios:assets": "npx capacitor-assets generate --ios --iconBackgroundColor '#0c8748' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0b1f15'"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@supabase/supabase-js": "^2.49.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",

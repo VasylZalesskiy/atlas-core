@@ -16,3 +16,6 @@
 .needsOnboardingError{padding:12px 14px;border:1px solid #efcaca;border-radius:12px;background:#fff5f5;color:#913b3b;font-size:13px;line-height:1.45}
 @media(max-width:820px){.needsOnboarding{grid-template-columns:1fr}.needsOnboardingIntro{padding:32px 24px}.needsOnboardingBenefits{margin-top:24px}.needsOnboardingForm{padding:28px 22px 32px}}
 @media(max-width:520px){.needsPage{padding-top:18px}.needsOnboarding{border-radius:24px}.needsOnboardingIntro{padding:28px 20px}.needsOnboardingIcon{width:58px;height:58px;margin-bottom:18px;border-radius:18px}.needsOnboarding h1{font-size:38px}.needsOnboardingForm{padding:24px 18px 28px}}
+.needsOnboardingField{display:grid;gap:7px;min-width:0}
+.needsOnboardingField>span{color:#34483c;font-size:13px;font-weight:850}
+.needsOnboardingField .atlasSelectTrigger{width:100%;min-height:48px;justify-content:space-between;padding:0 14px;border-color:#d6e2da;border-radius:13px;background:#fbfdfc;font-size:16px}

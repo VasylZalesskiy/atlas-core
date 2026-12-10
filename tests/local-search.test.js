@@ -11,6 +11,40 @@ function recorder(){
   };
 }
 
+test("city lookup rejects missing and out-of-range coordinates before making a request",async t=>{
+  const fetchMock=t.mock.method(globalThis,"fetch",async()=>{throw new Error("unexpected-network-call")});
+  for(const origin of [{},{latitude:null,longitude:25},{latitude:91,longitude:25},{latitude:49,longitude:181}]){
+    const res=recorder();
+    await localSearchHandler({method:"POST",body:{action:"resolve-city",origin}},res);
+    assert.equal(res.statusCode,400);
+    assert.equal(res.body.error,"invalid-coordinates");
+  }
+  assert.equal(fetchMock.mock.callCount(),0);
+});
+
+test("city lookup retries at a wider zoom when the first response gives only a district",async t=>{
+  const zooms=[];
+  t.mock.method(globalThis,"fetch",async raw=>{
+    const url=new URL(raw);
+    const zoom=url.searchParams.get("zoom");
+    zooms.push(zoom);
+    assert.equal(url.searchParams.get("accept-language"),"uk");
+    return Response.json({address:zoom==="14"?{county:"Шепетівський район"}:{town:"Ізяслав"}});
+  });
+  const res=recorder();
+  await localSearchHandler({method:"POST",body:{action:"resolve-city",origin:{latitude:50,longitude:26},language:"uk"}},res);
+  assert.deepEqual(zooms,["14","10"]);
+  assert.deepEqual(res.body,{city:"Ізяслав"});
+});
+
+test("city lookup leaves the city unset when the geocoder is unavailable",async t=>{
+  t.mock.method(globalThis,"fetch",async()=>new Response(null,{status:503}));
+  const res=recorder();
+  await localSearchHandler({method:"POST",body:{action:"resolve-city",origin:{latitude:0,longitude:0}}},res);
+  assert.equal(res.statusCode,200);
+  assert.deepEqual(res.body,{city:""});
+});
+
 test("medical local search keeps results inside the requested city radius",async()=>{
   const originalFetch=globalThis.fetch;
   let boundedSearch=false;

@@ -6,6 +6,7 @@ import groundedSearchHandler from "../api/grounded-search.js";
 import googleMapsHandler from "../api/google-maps.js";
 import {FREE_AI_MODEL} from "../api/_free-ai.js";
 import {OPENAI_AI_MODEL} from "../api/_openai-ai.js";
+import {analyzeAtlasQuery} from "../src/services/atlasBrain.js";
 
 function recorder(){
   return {
@@ -66,6 +67,28 @@ test("Brain always uses deterministic safety triage for a bodily symptom",async(
     assert.equal(res.body.plan.external_searches.length,0);
   }finally{
     globalThis.fetch=originalFetch;
+  }
+});
+
+test("Brain retries local service planning with a small Gemini request",async t=>{
+  const previous=process.env.GEMINI_FREE_TIER_API_KEY;
+  process.env.GEMINI_FREE_TIER_API_KEY="test-only";
+  try{
+    const generate=t.mock.method(globalThis,"fetch",async (_url,options)=>{
+      const {generationConfig}=JSON.parse(options.body);
+      if(generationConfig.responseJsonSchema)return Response.json({error:{status:"UNAVAILABLE"}},{status:503});
+      const text=JSON.stringify({service:"ремонт пральних машин",platforms:["olx.ua","list.in.ua","example.org"]});
+      return Response.json({candidates:[{content:{parts:[{text}]}}]});
+    });
+    const res=recorder();
+    await brainHandler({method:"POST",body:{query:"зламалась стіралка",language:"uk",location_text:"Тернопіль"},headers:{}},res);
+    assert.equal(res.body.plan.solution_scope,"local_action");
+    assert.deepEqual(res.body.plan.external_searches.map(item=>item.query),[
+      "ремонт пральних машин site:olx.ua","ремонт пральних машин site:list.in.ua"
+    ]);
+    assert.ok(generate.mock.callCount()>1);
+  }finally{
+    if(previous===undefined)delete process.env.GEMINI_FREE_TIER_API_KEY;else process.env.GEMINI_FREE_TIER_API_KEY=previous;
   }
 });
 
@@ -223,6 +246,155 @@ test("grounded search uses OpenAI web_search and returns cited sources",async()=
     globalThis.fetch=originalFetch;
     if(previous===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=previous;
   }
+});
+
+test("external service search rejects shared prefixes and results that only match the city",async()=>{
+  const originalFetch=globalThis.fetch;
+  const cityOnlyResults=[
+    ["https://cabinet.court.gov.ua/","Електронний суд"],
+    ["https://city.example/news","Новини Тернополя"],
+    ["https://city.example/council","Тернопільська міська рада"]
+  ].map(([url,title])=>`<a class="result__a" href="${url}">${title}</a>`).join("");
+  const serviceUrl="https://services.example/electrician";
+  globalThis.fetch=async url=>{
+    const host=new URL(url).hostname;
+    if(host==="html.duckduckgo.com")return new Response(cityOnlyResults);
+    if(host==="www.bing.com")return new Response(
+      `<rss><channel><item><title>Послуги електрика в Тернополі</title><link>${serviceUrl}</link></item></channel></rss>`
+    );
+    return new Response("");
+  };
+  try{
+    const res=recorder();
+    await externalSearchHandler({
+      method:"POST",
+      body:{
+        goal:"електрик",
+        domain:"побутові послуги",
+        location_text:"Тернопіль",
+        language:"uk",
+        searches:[{source:"web",query:"виклик електрика Тернопіль"}]
+      }
+    },res);
+    assert.equal(res.statusCode,200);
+    assert.deepEqual(res.body.results.map(item=>item.url),[serviceUrl]);
+  }finally{
+    globalThis.fetch=originalFetch;
+  }
+});
+
+test("local web search requires both the selected city and the specific service",async t=>{
+  const matching="https://repair.example/boiler";
+  t.mock.method(globalThis,"fetch",async ()=>new Response([
+    ["https://vin.example/boiler","Ремонт котлів у Вінниці"],
+    ["https://repair.example/flats","Ремонт квартир в Ізяславі"],
+    [matching,"Ремонт котлів в Ізяславі"]
+  ].map(([url,title])=>`<a class="result__a" href="${url}">${title}</a>`).join("")));
+  const res=recorder();
+  await externalSearchHandler({method:"POST",body:{
+    goal:"Ремонт котла",location_text:"Ізяслав",solution_scope:"local_action",
+    searches:[{source:"web",query:"ремонт котла"}]
+  }},res);
+  assert.deepEqual(res.body.results.map(item=>item.url),[matching]);
+});
+
+test("electrician plans search for service profiles with the map available as a separate action",async t=>{
+  const mock=t.mock.method(globalThis,"fetch",async()=>Response.json({
+    plan:{domain:"services",solution_scope:"local_action",external_searches:[{source:"maps",mode:"nearby",query:"електрик"}],solution_steps:[]}
+  }));
+  const plan=await analyzeAtlasQuery("електрик",{locationText:"Тернопіль"});
+  assert.equal(mock.mock.callCount(),1);
+  assert.equal(plan.solution_scope,"local_action");
+  assert.deepEqual(plan.external_searches.map(item=>item.source),["web"]);
+  assert.deepEqual(plan.solution_steps.map(step=>[step.nearby_relevant,step.internet_query]),[[false,"електрик"]]);
+
+  const information=await analyzeAtlasQuery("що таке електромонтаж",{locationText:"Тернопіль"});
+  assert.equal(information.solution_scope,"information");
+});
+
+test("electrician search returns live profile links and excludes OLX jobs and category pages",async t=>{
+  const olxService="https://www.olx.ua/d/uk/obyavlenie/elektrik-elektromontazh-IDABC.html";
+  const links=[
+    [olxService,"Послуги електрика в Тернополі"],
+    ["https://www.olx.ua/d/uk/obyavlenie/vakansiya-IDXYZ.html","Вакансія: електрик Тернопіль"],
+    ["https://www.olx.ua/d/uk/obyavlenie/elektrik-lviv-IDDEF.html","Електрик у Львові"],
+    ["https://www.olx.ua/uk/uslugi/ternopol/q-elektryk/","Електрики в Тернополі"]
+  ].map(([url,title])=>`<a class="result__a" href="${url}">${title}</a>`).join("");
+  const fetchMock=t.mock.method(globalThis,"fetch",async url=>{
+    const target=new URL(url);
+    if(target.hostname==="kabanchik.ua"){
+      assert.equal(target.pathname,"/ua/ternopil/category/elektryk");
+      return new Response(
+        '<a href="/ua/user/123"><img alt="Ім’я майстра"></a>'+
+        '<a href="/ua/user/123"><span>Майстер А.</span></a>'+
+        '<a href="/ua/user/123"><span>Майстер А.</span></a>'
+      );
+    }
+    return new Response(target.hostname==="html.duckduckgo.com"?links:"");
+  });
+  const res=recorder();
+  await externalSearchHandler({
+    method:"POST",
+    body:{
+      goal:"електрик",
+      solution_scope:"local_action",
+      location_text:"Тернопіль",
+      language:"uk",
+      searches:[{source:"web",query:"електрик Тернопіль"}]
+    }
+  },res);
+  assert.equal(res.statusCode,200);
+  assert.deepEqual(res.body.results.map(item=>[item.result_kind,item.url]),[
+    ["service_profile","https://kabanchik.ua/ua/user/123"],
+    ["service_profile",olxService]
+  ]);
+  const queries=fetchMock.mock.calls.map(call=>new URL(call.arguments[0]));
+  assert.ok(queries.some(url=>url.hostname==="html.duckduckgo.com"&&url.searchParams.get("q").includes("site:olx.ua")));
+});
+
+test("local service search uses the planned platforms and returns concrete provider pages",async t=>{
+  const urls={
+    "kabanchik.ua":"https://kabanchik.ua/ua/user/123",
+    "olx.ua":"https://www.olx.ua/d/uk/obyavlenie/remont-IDABC.html",
+    "list.in.ua":"https://list.in.ua/12345/repair"
+  };
+  const fetchMock=t.mock.method(globalThis,"fetch",async raw=>{
+    const target=new URL(raw);
+    if(target.href===urls["list.in.ua"])return new Response('<main><a href="tel:+380 (44) 000-00-00">Подзвонити</a></main><footer><a href="tel:+380440000001">Підтримка</a></footer>');
+    const platform=target.searchParams.get("q")?.match(/site:(\S+)/)?.[1];
+    if(target.hostname!=="html.duckduckgo.com"||!urls[platform])return new Response("");
+    return new Response(`<a class="result__a" href="${urls[platform]}">Ремонт пральних машин Тернопіль</a>`);
+  });
+  const res=recorder();
+  await externalSearchHandler({method:"POST",body:{
+    goal:"зламалась стіралка",solution_scope:"local_action",location_text:"Тернопіль",language:"uk",
+    searches:Object.keys(urls).map(platform=>({source:"web",query:`ремонт пральних машин site:${platform}`}))
+  }},res);
+  assert.deepEqual(res.body.results.map(item=>item.url),[urls["list.in.ua"],urls["olx.ua"],urls["kabanchik.ua"]]);
+  assert.equal(res.body.results[0].phone,"+380440000000");
+  assert.ok(fetchMock.mock.calls.some(call=>new URL(call.arguments[0]).searchParams.get("q")?.includes("Тернопіль")));
+});
+
+test("Ternopil searches Top20, 109 and OLX when the plan contains only Top20",async t=>{
+  const profile="https://top20.ua/tr/services/repair/workshop.html";
+  const listing="https://www.olx.ua/d/uk/obyavlenie/remont-IDABC.html";
+  t.mock.method(globalThis,"fetch",async raw=>{
+    const url=new URL(raw);
+    if(url.pathname==="/tr/search"){
+      assert.equal(url.searchParams.get("query"),"ремонт пральних машин");
+      return new Response(`<div class="caption-title"><a href="${profile}">Майстерня</a></div>`);
+    }
+    if(url.href===profile)return new Response('<script type="application/ld+json">{"@type":"LocalBusiness","name":"Майстерня","telephone":"+380 (44) 000-00-00","address":{"streetAddress":"Тернопіль, Мазепи, 1"}}</script>');
+    if(url.hostname==="109.te.ua")return new Response('<a href="/місто_Тернопіль/шукати_організацію/майстер"><b>Майстер</b></a></td></tr></table></td><td><div>Тернопіль, Мазепи, 2</div></td><td><div>(0352) 000001</div></td>');
+    if(url.hostname==="html.duckduckgo.com")return new Response(`<a class="result__a" href="${listing}">Ремонт пральних машин Тернопіль</a>`);
+    return new Response("");
+  });
+  const searches=[{source:"web",query:"ремонт пральних машин Тернопіль site:top20.ua"}];
+  const res=recorder();
+  await externalSearchHandler({method:"POST",body:{goal:"ремонт пральних машин",solution_scope:"local_action",location_text:"Тернопіль",searches}},res);
+  assert.deepEqual(res.body.results.map(({source_name,phone})=>[source_name,phone]),[
+    ["Top20","+380440000000"],["109.te.ua","+380352000001"],["OLX",""]
+  ]);
 });
 
 test("external commerce search covers known grocery stores and marketplaces without an API call",async()=>{

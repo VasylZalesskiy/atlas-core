@@ -28,12 +28,15 @@ export async function getFreeAiStatus(){
   };
 }
 
-async function callGemini(model,{key,instructions,input,maxOutputTokens,json,timeoutMs}){
+async function callGemini(model,{key,instructions,input,maxOutputTokens,json,schema,timeoutMs}){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),timeoutMs);
   try{
     const generationConfig={temperature:0,maxOutputTokens};
-    if(json)generationConfig.responseMimeType="application/json";
+    if(json){
+      generationConfig.responseMimeType="application/json";
+      if(schema)generationConfig.responseJsonSchema=schema;
+    }
     const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
       method:"POST",
       headers:{"Content-Type":"application/json","x-goog-api-key":key},
@@ -59,7 +62,7 @@ async function callGemini(model,{key,instructions,input,maxOutputTokens,json,tim
   }
 }
 
-export async function runFreeAiResponse({instructions,input,maxOutputTokens=2600,timeoutMs=15000,json=true}={}){
+export async function runFreeAiResponse({instructions,input,maxOutputTokens=2600,timeoutMs=15000,json=true,schema=null}={}){
   const key=apiKey();
   if(!key){
     if(json){
@@ -74,13 +77,14 @@ export async function runFreeAiResponse({instructions,input,maxOutputTokens=2600
 
   let lastError=null;
   const started=Date.now();
+  const primaryTimeoutMs=schema?8000:3500;
   for(let index=0;index<GEMINI_MODELS.length;index+=1){
     const model=GEMINI_MODELS[index];
-    const remaining=Math.max(1200,timeoutMs-(Date.now()-started));
-    if(remaining<=1200&&index>0)break;
+    const remaining=timeoutMs-(Date.now()-started);
+    if(remaining<=0||(remaining<=1200&&index>0))break;
     try{
-      const perModel=Math.min(index===0?3500:2200,remaining);
-      const result=await callGemini(model,{key,instructions,input,maxOutputTokens,json,timeoutMs:perModel});
+      const perModel=Math.min(index===0?primaryTimeoutMs:2200,remaining);
+      const result=await callGemini(model,{key,instructions,input,maxOutputTokens,json,schema,timeoutMs:perModel});
       return {...result,status:await getFreeAiStatus()};
     }catch(error){
       lastError=error;

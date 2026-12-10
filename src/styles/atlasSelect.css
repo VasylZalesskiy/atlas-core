@@ -1,0 +1,87 @@
+.atlasSelectTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid #cad8cf;
+  border-radius: 9px;
+  background: #fff;
+  color: #26372d;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlasSelectTrigger:focus-visible {
+  outline: 2px solid #087944;
+  outline-offset: 2px;
+}
+
+.atlasSelectValue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlasSelectTrigger:disabled,
+.atlasSelectItem[data-disabled] {
+  opacity: .5;
+  cursor: default;
+}
+
+.atlasSelectIcon,
+.atlasSelectLeading {
+  display: inline-flex;
+  flex: none;
+}
+
+.atlasSelectPositioner {
+  z-index: 100;
+}
+
+.atlasSelectPopup {
+  min-width: var(--anchor-width);
+  max-width: var(--available-width);
+  border: 1px solid #d8e3dc;
+  border-radius: 11px;
+  background: #fff;
+  color: #26372d;
+  font-size: 13px;
+  box-shadow: 0 8px 26px rgb(16 24 32 / 12%);
+}
+
+.atlasSelectList {
+  max-height: var(--available-height);
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.atlasSelectItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: default;
+}
+
+.atlasSelectItem[data-highlighted] {
+  background: #e8f5ed;
+  color: #0b7440;
+}
+
+.atlasSelectIndicator {
+  display: inline-flex;
+  color: #087944;
+}
+.atlasSelectField {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}

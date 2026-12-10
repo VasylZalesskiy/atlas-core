@@ -4,8 +4,6 @@ import {Analytics} from "@vercel/analytics/react";
 import {SpeedInsights} from "@vercel/speed-insights/react";
 import Header from "./components/Header";
 import BottomNav from "./components/BottomNav";
-import NavigationControls from "./components/NavigationControls";
-import SolutionNavigation from "./components/SolutionNavigation";
 import Solution from "./pages/Solution";
 import PilotGate from "./components/PilotGate";
 import i18n from "./i18n";
@@ -65,7 +63,6 @@ export default function App(){
   const t=useMemo(()=>i18n.getResourceBundle(lang,"translation")||i18n.getResourceBundle("uk","translation"),[lang]);
   const location=useLocation();
   const adminRoute=location.pathname.startsWith("/admin/");
-  const solutionRoute=location.pathname==="/solution";
 
   useEffect(()=>{
     let cancelled=false;
@@ -127,8 +124,6 @@ export default function App(){
     <Suspense fallback={<RouteLoader/>}>
       {adminRoute?<Routes><Route path="/admin/catalog" element={<CatalogAdmin/>}/><Route path="/admin/stats" element={<ActivityAdmin/>}/><Route path="*" element={<Navigate to="/admin/stats" replace/>}/></Routes>:<PilotGate lang={lang} bypass={location.pathname.startsWith("/share")}>
         <Header lang={lang} setLang={setLang} inboxUnread={inboxUnread} notifications={backgroundReady&&<Suspense fallback={null}><MatchNotificationBridge lang={lang}/></Suspense>}/>
-        <NavigationControls lang={lang}/>
-        {solutionRoute&&<SolutionNavigation lang={lang}/>}
         <Routes>
           <Route path="/" element={<ResponsiveHome t={t} lang={lang}/>}/>
           <Route path="/solution" element={<Solution t={t} lang={lang}/>}/>

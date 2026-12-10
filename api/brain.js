@@ -1,6 +1,10 @@
 import {createFallbackPlan} from "../src/services/atlasBrain.js";
 import {getFreeAiStatus,runFreeAiResponse} from "./_free-ai.js";
 import {getOpenAIStatus,runOpenAIResponse} from "./_openai-ai.js";
+import {isInformationalQuery} from "./_search-utils.js";
+import {resolveLocationContext} from "./_reverse-geocode.js";
+
+const recentLocalPlans=new Map();
 
 function redactAnalyticsText(value,max=600){
   return String(value||"")
@@ -122,42 +126,6 @@ function extractText(data){
   return "";
 }
 
-async function resolveLocationContext(location,language){
-  if(!location)return null;
-  const base={latitude:location.latitude,longitude:location.longitude,resolved:false};
-  try{
-    const params=new URLSearchParams({
-      format:"jsonv2",
-      lat:String(location.latitude),
-      lon:String(location.longitude),
-      zoom:"10",
-      addressdetails:"1",
-      "accept-language":language==="en"?"en":"uk"
-    });
-    const response=await fetch(`https://nominatim.openstreetmap.org/reverse?${params.toString()}`,{
-      headers:{Accept:"application/json","User-Agent":"Atlas-MVP/2.5"}
-    });
-    if(!response.ok)return base;
-    const data=await response.json();
-    const address=data?.address||{};
-    const city=address.city||address.town||address.village||address.municipality||address.county||"";
-    const region=address.state||address.region||address.county||"";
-    const country=address.country||"";
-    const countryCode=String(address.country_code||"").toUpperCase();
-    return {
-      ...base,
-      resolved:Boolean(city||region||country),
-      city,
-      region,
-      country,
-      country_code:countryCode,
-      display_name:String(data?.display_name||"").slice(0,300)
-    };
-  }catch{
-    return base;
-  }
-}
-
 async function runAtlasAi({instructions,input,maxOutputTokens=2600,timeoutMs=15000,schema=null,schemaName="atlas_response",json=true}={}){
   const openai=await getOpenAIStatus();
   if(openai.configured){
@@ -175,7 +143,7 @@ async function runAtlasAi({instructions,input,maxOutputTokens=2600,timeoutMs=150
   }
 
   try{
-    const free=await runFreeAiResponse({instructions,input,maxOutputTokens,timeoutMs:Math.min(timeoutMs,6500),json});
+    const free=await runFreeAiResponse({instructions,input,maxOutputTokens,timeoutMs:Math.min(timeoutMs,10000),json,schema});
     if(free?.data?.status!=="incomplete"&&extractText(free?.data))return {...free,provider:"google-gemini-free-tier",paid:false};
   }catch(error){
     console.warn(JSON.stringify({level:"warning",message:"atlas_free_ai_unavailable",error:String(error?.code||error?.message||"unknown").slice(0,120)}));
@@ -212,11 +180,6 @@ async function runDiagnostic(){
       message:error?.message||"Request failed"
     };
   }
-}
-
-function isInformationalQuery(query){
-  const q=String(query||"").toLowerCase();
-  return /курс\s+(?:долар|євро|валют)|exchange\s+rate|погода|weather|новин|news|котируван|ціна\s+(?:акці|нафт|газ)|хто\s+ти|яка\s+модель|що\s+таке|what\s+is/i.test(q);
 }
 
 function isServiceQuery(query){
@@ -321,12 +284,9 @@ export default async function handler(req,res){
     request_id:String(req.headers?.["x-vercel-id"]||"").slice(0,160)
   });
 
-  const resolvedCoordinates=await resolveLocationContext(location,language);
-  const locationContext=resolvedCoordinates||(
-    locationText
-      ?{resolved:true,city:locationText,region:"",country:"",country_code:"",display_name:locationText,source:"user_text"}
-      :null
-  );
+  const locationContext=locationText
+    ?{resolved:true,city:locationText,region:"",country:"",country_code:"",display_name:locationText,source:"user_text"}
+    :await resolveLocationContext(location,language);
 
   const safetyPlan=createFallbackPlan(query,{lang:language});
   if(safetyPlan.domain==="health"){
@@ -352,15 +312,48 @@ ASSISTANCE-WORDING POLICY: Distinguish the user's requested help from the underl
     location_context:locationContext
   };
 
-  const fallback=(reason)=>{
-    const plan={...createFallbackPlan(query,{lang:language}),location_text:locationText};
+  const planKey=JSON.stringify([language,locationText,query.toLocaleLowerCase()]);
+  function rememberLocalPlan(plan){
+    if(plan.solution_scope!=="local_action"||plan.clarification?.required||!plan.external_searches?.some(search=>/\bsite:(olx\.ua|list\.in\.ua|kabanchik\.ua|top20\.ua|109\.te\.ua)\b/i.test(search.query)))return;
+    recentLocalPlans.delete(planKey);
+    recentLocalPlans.set(planKey,{plan,expires:Date.now()+30*60*1000});
+    if(recentLocalPlans.size>100)recentLocalPlans.delete(recentLocalPlans.keys().next().value);
+  }
+
+  const fallback=async reason=>{
+    let plan={...createFallbackPlan(query,{lang:language}),location_text:locationText};
+    const cached=recentLocalPlans.get(planKey);
+    if(cached?.expires>Date.now()){
+      return send(res,200,{plan:cached.plan,model:"cached/gemini",ai_status:"cached-plan",location_context:locationContext});
+    }
+    if(locationText&&!isInformationalQuery(query)&&!plan.external_searches.some(search=>search.source==="marketplace")){
+      try{
+        const retry=await runFreeAiResponse({
+          instructions:"Classify the request. For a local service return JSON {service,platforms}. Translate the problem into a short service name in the user's language. Select up to three relevant platforms from olx.ua, list.in.ua, kabanchik.ua, top20.ua and 109.te.ua. For businesses in Ternopil prefer top20.ua and 109.te.ua for contacts. For other requests return {service:'',platforms:[]}. Return JSON only.",
+          input:JSON.stringify({query,city:locationText,language}),
+          maxOutputTokens:220,timeoutMs:8000
+        });
+        const result=JSON.parse(extractText(retry.data));
+        const service=typeof result.service==="string"?result.service.trim().slice(0,120):"";
+        const platforms=Array.isArray(result.platforms)
+          ?[...new Set(result.platforms.filter(platform=>["olx.ua","list.in.ua","kabanchik.ua","top20.ua","109.te.ua"].includes(platform)))]:[];
+        if(service&&platforms.length){
+          plan={...plan,goal:service,domain:"services",intent:"find_service",solution_scope:"local_action",answer:"",fallback:false,
+            solution_steps:[{id:"local-service",title:service,purpose:service,passport_terms:[],nearby_query:"",nearby_relevant:false,internet_query:service,internet_relevant:true}],
+            external_searches:platforms.map(platform=>({source:"web",mode:"standard",query:`${service} site:${platform}`,reason:service}))
+          };
+          rememberLocalPlan(plan);
+          return send(res,200,{plan,model:retry.model,ai_status:"google-gemini-free-tier",location_context:locationContext});
+        }
+      }catch{}
+    }
     logAnalytics("atlas_brain_fallback",{reason:String(reason||"ai-unavailable").slice(0,120),duration_ms:Date.now()-startedAt});
     return send(res,200,{plan,model:"deterministic/free",ai_status:"fallback",fallback_reason:String(reason||"free-ai-unavailable").slice(0,160),location_context:locationContext});
   };
 
   try{
     const {data,model,provider,paid}=await runAtlasAi({
-      instructions:`${instructions}\n\n${solutionChainPolicy}\n\nReturn only the structured Atlas plan.`,
+      instructions:`${instructions}\n\n${solutionChainPolicy}\n\nFor local services, turn the problem into a service name. Add separate source=web queries with site:top20.ua for business contacts in Ternopil, site:olx.ua for service listings, site:kabanchik.ua for professionals, or site:list.in.ua for local businesses. Prefer Top20 for Ternopil businesses and include suitable alternatives. Use the supplied city as location context, and leave it out of Top20 query text because the directory is filtered by city. If you know the matching Kabanchik category for this city, you may use site:kabanchik.ua/ua/<city-slug>/category/<category-slug>.\n\nReturn only the structured Atlas plan.`,
       input:JSON.stringify(context),
       maxOutputTokens:2600,
       timeoutMs:12000,
@@ -392,6 +385,7 @@ ASSISTANCE-WORDING POLICY: Distinguish the user's requested help from the underl
       duration_ms:Date.now()-startedAt
     });
 
+    rememberLocalPlan(plan);
     return send(res,200,{plan,model,ai_status:provider,paid_fallback_used:Boolean(paid),location_context:locationContext});
   }catch(error){
     logAnalyticsError("atlas_brain_ai_unavailable",error,{duration_ms:Date.now()-startedAt});

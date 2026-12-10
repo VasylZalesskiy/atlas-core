@@ -107,3 +107,12 @@
 .searchScopePicker{background:#fff}
 .solutionSearchState{background:#fff}
 .solutionChainCard.primaryChain{background:#fff;box-shadow:0 8px 24px rgba(20,83,49,.045)}
+.serviceResultsGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.immediateSolution+.serviceResultsGrid{margin-top:16px}
+.externalResultsHeading{grid-column:1/-1;margin:0;font-size:20px;line-height:1.3}
+.serviceResultCard{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid #dce5df;border-radius:16px;background:#fff;overflow-wrap:anywhere}
+.serviceResultCard h3{font-size:18px;line-height:1.25;margin:0}
+.serviceResultCard p{font-size:14px;line-height:1.45;color:#55645b;margin:0}
+.serviceResultCard>.chainActions{margin-top:auto;padding-top:6px}
+@media(max-width:850px){.serviceResultsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.serviceResultsGrid{grid-template-columns:minmax(0,1fr)}}

@@ -176,6 +176,16 @@ export function isProductTransaction(text){
   return extractRequestedKilograms(text)!==null||hasMerchandiseCount(text)||/куп|прод|товар|продукт|постач|опт|гурт|кілограм|достав|оренд|buy|sell|supplier|wholesale|bulk|product|delivery/iu.test(String(text||""));
 }
 
+export function isInformationalQuery(query){
+  return /курс\s+(?:долар|євро|валют)|exchange\s+rate|погода|weather|новин|news|котируван|ціна\s+(?:акці|нафт|газ)|хто\s+ти|яка\s+модель|що\s+таке|what\s+is/iu.test(String(query||""));
+}
+
+export function isElectricianServiceRequest(query){
+  const text=String(query||"");
+  return /електрик|електромонтаж|electrician/iu.test(text)&&!isInformationalQuery(text)&&
+    !/купити|продати|вакансі|робота електрик|buy\b|sell\b|vacanc|electrician jobs?/iu.test(text);
+}
+
 export function sourceGroupsFor({source="web",goal="",query="",domain=""}={}){
   if(source!=="marketplace")return [{id:source==="official"?"official-web":"open-web",label:"відкритий інтернет",domains:[]}];
   const context=`${goal} ${query} ${domain}`;

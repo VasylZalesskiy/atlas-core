@@ -1,6 +1,7 @@
 import HomeGroupsMenu from "./HomeGroupsMenu";
-import {useRef,useState} from "react";
-import {Camera,LoaderCircle,MapPin,RotateCcw,Search,X} from "lucide-react";
+import {useState} from "react";
+import PhotoUploadButton from "./PhotoUploadButton";
+import {LoaderCircle,MapPin,RotateCcw,Search,X} from "lucide-react";
 import {useNavigate} from "react-router-dom";
 import VoiceTaskInput from "./VoiceTaskInput";
 import LocationAutocomplete,{rememberedAtlasLocation,rememberAtlasLocation} from "./LocationAutocomplete";
@@ -36,7 +37,6 @@ export default function MobileHome({lang="uk"}){
   const [photo,setPhoto]=useState(null);
   const [vision,setVision]=useState(null);
   const [visionBusy,setVisionBusy]=useState(false);
-  const fileRef=useRef(null);
   const nav=useNavigate();
 
   async function submit(event){
@@ -61,12 +61,11 @@ export default function MobileHome({lang="uk"}){
     submit(event);
   }
 
-  function resetSearch(){setTask("");setWhere(rememberedAtlasLocation());setPhoto(null);setVision(null);if(fileRef.current)fileRef.current.value="";window.setTimeout(()=>document.querySelector(".mobilePilotSearch textarea, .mobilePilotSearch input")?.focus(),0)}
-  function clearPhoto(){setPhoto(null);setVision(null);if(fileRef.current)fileRef.current.value=""}
+  function resetSearch(){setTask("");setWhere(rememberedAtlasLocation());setPhoto(null);setVision(null);window.setTimeout(()=>document.querySelector(".mobilePilotSearch textarea, .mobilePilotSearch input")?.focus(),0)}
+  function clearPhoto(){setPhoto(null);setVision(null);}
 
-  async function choosePhoto(event){
-    const file=event.target.files?.[0];
-    if(!file)return;
+  async function choosePhoto(file){
+    if(!file||visionBusy)return;
     setVision(null);setVisionBusy(true);
     try{
       const preview=await readImage(file);setPhoto(preview);
@@ -88,7 +87,7 @@ export default function MobileHome({lang="uk"}){
 
   return <section className="mobilePilotHome atlasSearchHome">
     <div className="mobilePilotIntro">
-      <h1 style={{fontSize:"clamp(24px, 6.5vw, 34px)",lineHeight:1.15,textWrap:"balance",textAlign:"center",fontFamily:"system-ui, -apple-system, BlinkMacSystemFont, sans-serif",fontWeight:600,letterSpacing:"normal"}}>{uk?"Твої можливості — частинка чиєїсь задачі":"Your capabilities are part of someone else’s task"}</h1>
+      <h1 style={{fontSize:"clamp(24px, 6.5vw, 34px)",lineHeight:1.15,textWrap:"balance",textAlign:"center",fontWeight:600,letterSpacing:"normal"}}>{uk?"Твої можливості — частинка чиєїсь задачі":"Your capabilities are part of someone else’s task"}</h1>
     </div>
 
 
@@ -100,8 +99,7 @@ export default function MobileHome({lang="uk"}){
     <form className="mobilePilotSearch" onSubmit={submit}>
       <div className="mobilePilotInputWrap">
         <VoiceTaskInput value={task} onChange={setTask} onKeyDown={onSearchKeyDown} lang={lang} placeholder={uk?"Наприклад: потрібна дриль на вечір":"For example: I need a drill for the evening"}/>
-        <button className="mobilePilotCamera" type="button" onClick={()=>fileRef.current?.click()} aria-label={uk?"Додати фото":"Add photo"}><Camera size={21}/></button>
-        <input ref={fileRef} className="mobilePilotFile" type="file" accept="image/*" capture="environment" onChange={choosePhoto}/>
+        <PhotoUploadButton className="mobilePilotCamera" iconOnly capture="environment" label={uk?"Додати фото":"Add photo"} busyLabel={uk?"Розпізнаю фото…":"Reading photo…"} busy={visionBusy} onFile={choosePhoto}/>
       </div>
       {photo&&<div className="mobilePilotPhoto">
         <img src={photo} alt=""/>

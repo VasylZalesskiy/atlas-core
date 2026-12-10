@@ -183,7 +183,6 @@ export default function NeedManager({passport,passportId,initialNeeds=emptyNeeds
       <span className="needsMobileKicker needsMenuLabel">{uk?"ВАШІ ПОТРЕБИ":"YOUR NEEDS"}</span>
       <button type="button" className="needsMobileRow" onClick={()=>openView("active")}><span className="needsRowIcon"><HeartHandshake size={20}/></span><span><strong>{uk?"Актуальні":"Active"}</strong><small>{uk?"Потреби, які ще потрібні":"Needs you still have"}</small></span><b>{openCount}</b><ChevronRight size={18}/></button>
       <button type="button" className="needsMobileRow" onClick={()=>openView("archive")}><span className="needsRowIcon"><PackageCheck size={20}/></span><span><strong>{uk?"Архів":"Archive"}</strong><small>{uk?"Отримані та закриті":"Received and closed"}</small></span><b>{archivedCount}</b><ChevronRight size={18}/></button>
-      <div className="needsPilotNote">{uk?"Оберіть «Інша потреба» або знайдіть потрібну позицію у списку.":"Choose “Other need” or find a specific item in the list."}</div>
     </div>
     <button type="button" className="needsMobileBack" onClick={()=>openView("menu")}><ArrowLeft size={18}/>{uk?"Потреби":"Needs"}</button>
     <div className="needsHeading">
@@ -196,7 +195,7 @@ export default function NeedManager({passport,passportId,initialNeeds=emptyNeeds
       <div className="needsHeadingTools"><div className="needsPilotBadge">{uk?"Структурована база потреб":"Structured needs database"}</div></div>
     </div>
 
-    <div className="needsMobileCreateTitle"><h2>{uk?"Додати потребу":"Add a need"}</h2><span>{createMode==="free"?(uk?"Інша потреба":"Other need"):(selectedItem?(uk?selectedItem.name_uk:(selectedItem.name_en||selectedItem.name_uk)):(uk?"Вибрати зі списку":"Choose from the list"))}</span></div>
+    {mobileView==="create"&&<div className="needsMobileCreateTitle"><h2>{uk?"Додати потребу":"Add a need"}</h2><span>{createMode==="free"?(uk?"Інша потреба":"Other need"):(selectedItem?(uk?selectedItem.name_uk:(selectedItem.name_en||selectedItem.name_uk)):(uk?"Вибрати зі списку":"Choose from the list"))}</span></div>}
     {createMode==="free"?<form className="needComposer freeNeedComposer" onSubmit={submitFreeNeed}>
       <div className="needStep">
         <div className="needStepTitle"><span>1</span><div><strong>{uk?"Опишіть, що вам потрібно":"Describe what you need"}</strong><small>{uk?"Пишіть звичайними словами — товар, послугу, допомогу або бізнес-задачу":"Use normal words — a product, service, help, or a business task"}</small></div></div>

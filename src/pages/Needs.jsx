@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {ArrowRight,HeartHandshake,IdCard,LockKeyhole,MapPin} from "lucide-react";
 import NeedManager from "../components/NeedManager";
+import AtlasSelect from "../components/AtlasSelect";
 import {loadMyPassport,saveMyPassport} from "../services/passportStore";
 import "../styles/needsPage.css";
 
@@ -13,6 +14,7 @@ function friendlyError(error,uk){
 
 export default function Needs({lang="uk"}){
   const uk=lang!=="en";
+  const entityLabel=uk?"Хто створює Паспорт":"Who creates the Passport";
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [passport,setPassport]=useState(null);
@@ -51,17 +53,14 @@ export default function Needs({lang="uk"}){
     }catch(cause){setError(friendlyError(cause,uk))}finally{setSaving(false)}
   }
 
-  if(loading)return <main className="page appPage needsPage"><section className="needsPageLoading"><HeartHandshake size={28}/><span>{uk?"Відкриваю Паспорт потреб…":"Opening your Needs Passport…"}</span></section></main>;
+  if(loading)return <main className="page appPage needsPage atlasFillPage"><section className="needsPageLoading"><HeartHandshake size={28}/><span>{uk?"Відкриваю Паспорт потреб…":"Opening your Needs Passport…"}</span></section></main>;
 
-  if(!passport&&passports.length)return <main className="page appPage needsPage"><section className="needsOnboarding">
-    <label>{uk?"Вибрати сторінку":"Choose a page"} <select value="" onChange={event=>setSelectedId(event.target.value)}>
-      <option value="" disabled>{uk?"Виберіть свій паспорт":"Choose your passport"}</option>
-      {passports.map(item=><option key={item.id} value={item.id}>{[item.display_name,item.city].filter(Boolean).join(" · ")}</option>)}
-    </select></label>
+  if(!passport&&passports.length)return <main className="page appPage needsPage atlasFillPage"><section className="needsOnboarding">
+    <div className="atlasSelectField">{uk?"Вибрати сторінку":"Choose a page"} <AtlasSelect label={uk?"Вибрати сторінку":"Choose a page"} placeholder={uk?"Виберіть свій паспорт":"Choose your passport"} value={null} onValueChange={setSelectedId} items={passports.map(item=>({value:item.id,label:[item.display_name,item.city].filter(Boolean).join(" · ")}))}/></div>
     {error&&<p role="alert">{error}</p>}
   </section></main>;
 
-  if(!passport)return <main className="page appPage needsPage"><section className="needsOnboarding">
+  if(!passport)return <main className="page appPage needsPage atlasFillPage atlasCenterPage"><section className="needsOnboarding">
     <div className="needsOnboardingIntro">
       <span className="needsOnboardingIcon"><HeartHandshake size={32}/></span>
       <span className="needsOnboardingEyebrow">ATLAS · {uk?"ПАСПОРТ ПОТРЕБ":"NEEDS PASSPORT"}</span>
@@ -75,7 +74,13 @@ export default function Needs({lang="uk"}){
 
     <form className="needsOnboardingForm" onSubmit={createPassport}>
       <div><span>01</span><strong>{uk?"Створіть основу Паспорта":"Create your Passport"}</strong></div>
-      <label><span>{uk?"Хто створює Паспорт":"Who creates the Passport"}</span><select value={form.entityType} onChange={event=>setForm({...form,entityType:event.target.value})}><option value="person">{uk?"Людина":"Person"}</option><option value="company">{uk?"Компанія / організація":"Company / organization"}</option></select></label>
+      <div className="needsOnboardingField">
+        <span>{entityLabel}</span>
+        <AtlasSelect label={entityLabel} value={form.entityType} onValueChange={entityType=>setForm(current=>({...current,entityType}))} items={[
+          {value:"person",label:uk?"Людина":"Person"},
+          {value:"company",label:uk?"Компанія / організація":"Company / organization"}
+        ]}/>
+      </div>
       <label><span>{form.entityType==="company"?(uk?"Назва компанії":"Company name"):(uk?"Ім’я або псевдонім":"Name or nickname")}</span><input required autoComplete="name" value={form.displayName} onChange={event=>setForm({...form,displayName:event.target.value})} placeholder={form.entityType==="company"?(uk?"Назва компанії":"Company name"):(uk?"Як до вас звертатися":"How should Atlas address you")}/></label>
       <label><span><MapPin size={15}/>{uk?"Місто / район":"City / area"}</span><input autoComplete="address-level2" value={form.city} onChange={event=>setForm({...form,city:event.target.value})} placeholder={uk?"Наприклад: Тернопіль":"For example: Ternopil"}/></label>
       <label><span>{uk?"Приватний контакт":"Private contact"}</span><input required value={form.contact} onChange={event=>setForm({...form,contact:event.target.value})} placeholder={uk?"Телефон, email або месенджер":"Phone, email or messenger"}/><small>{uk?"Інші користувачі не бачать його без вашої згоди.":"Other users cannot see it without your consent."}</small></label>
@@ -84,5 +89,5 @@ export default function Needs({lang="uk"}){
     </form>
   </section></main>;
 
-  return <main className="page appPage needsPage"><NeedManager passport={passport} passportId={passport.id} initialNeeds={needs} lang={lang}/>{error&&<div className="needsOnboardingError" role="alert">{error}</div>}</main>;
+  return <main className="page appPage needsPage atlasFillPage"><NeedManager passport={passport} passportId={passport.id} initialNeeds={needs} lang={lang}/>{error&&<div className="needsOnboardingError" role="alert">{error}</div>}</main>;
 }

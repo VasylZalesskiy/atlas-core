@@ -1,3 +1,4 @@
+import AtlasSelect from "./AtlasSelect";
 import {ChevronDown,KeyRound,LogIn,LogOut,Plus,UserRound,UsersRound} from "lucide-react";
 import {useState} from "react";
 import {Link} from "react-router-dom";
@@ -68,12 +69,9 @@ export default function PassportAccountPanel({accounts=[],passports=[],activePas
       <div className="passportAccountTopActions"><Link className="passportGroupsLink" to="/groups"><UsersRound size={16}/>Групи</Link><button type="button" className="passportLogout" disabled={busy==="logout"} onClick={logout}><LogOut size={16}/>{busy==="logout"?"Виходжу…":"Вийти"}</button></div>
     </div>
     <div className="passportSwitcher">
-      <label><span>Вибрати сторінку</span>
-        <select value={activePassportId||""} onChange={e=>onSelect(e.target.value)}>
-          {!activePassportId&&<option value="" disabled>{passports.length?"Виберіть свій паспорт":"Сторінок ще немає"}</option>}
-          {passports.map(item=><option key={item.id} value={item.id}>{item.entity_type==="company"?"🏢":"👤"} {item.display_name}{item.city?(" · "+item.city):""}</option>)}
-        </select>
-      </label>
+      <div className="atlasSelectField"><span>Вибрати сторінку</span>
+        <AtlasSelect label="Мої сторінки Atlas" value={activePassportId} onValueChange={onSelect} disabled={!passports.length} placeholder={passports.length?"Виберіть свій паспорт":"Сторінок ще немає"} items={passports.map(item=>({value:item.id,label:`${item.entity_type==="company"?"🏢":"👤"} ${[item.display_name,item.city].filter(Boolean).join(" · ")}`}))}/>
+      </div>
       <button type="button" className="secondary passportNew" onClick={()=>onNew(account.account_id)}><Plus size={17}/>Нова сторінка</button>
     </div>
     <small className="passportAccountHint">На іншому телефоні або комп’ютері введіть цей самий логін і пароль — і побачите свої сторінки.</small>

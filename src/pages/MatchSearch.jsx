@@ -240,14 +240,14 @@ export default function MatchSearch({lang="uk"}){
     }catch(cause){setError(String(cause?.message||cause||"solution-flow-failed"))}finally{setFlowBusy("")}
   }
 
-  if(loading)return <main className="page appPage matchPage"><section className="matchShell"><div className="matchLoading"><RefreshCw size={22}/>{uk?"Готую Atlas Match…":"Preparing Atlas Match…"}</div></section></main>;
+  if(loading)return <main className="page appPage matchPage atlasFillPage atlasCenterPage"><section className="matchShell"><div className="matchLoading"><RefreshCw size={22}/>{uk?"Готую Atlas Match…":"Preparing Atlas Match…"}</div></section></main>;
 
-  return <main className="page appPage matchPage"><section className="matchShell">
+  return <main className="page appPage matchPage atlasFillPage atlasCenterPage"><section className="matchShell">
     <div className="matchHero"><span className="kicker">ATLAS · РІШЕННЯ</span><h1>{uk?"Від потреби → до готового рішення":"From need → to completed solution"}</h1><p>{uk?"Atlas допомагає пройти шлях від знайденого рішення до домовленості та підтвердження, що задача реально завершена.":"Atlas helps move from a found solution to agreement and confirmation that the task is complete."}</p></div>
 
     <section className="solutionFlows">
       <div className="matchResultsTitle"><div><CheckCircle2 size={20}/><strong>{showFlowArchive?(uk?"Архів рішень":"Solution archive"):(uk?"Активні рішення":"Active solutions")}</strong></div><span>{visibleFlows.length}</span></div>
-      <div className="flowActions" role="group" aria-label={uk?"Роль у рішенні":"Solution role"}>
+      <div className="flowActions flowFilters" role="group" aria-label={uk?"Роль у рішенні":"Solution role"}>
         <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="provider"} onClick={()=>setFlowListParam("role","provider")}>{uk?"Я надаю":"I provide"}</button>
         <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={flowRole==="need_owner"} onClick={()=>setFlowListParam("role",null)}>{uk?"Моя потреба":"My need"}</button>
         <button type="button" className="matchAction secondaryAction actionButton" aria-pressed={showFlowArchive} onClick={()=>setFlowListParam("view",showFlowArchive?null:"archive")}>{showFlowArchive?(uk?"До активних рішень":"Back to active solutions"):(uk?"Архів":"Archive")}</button>

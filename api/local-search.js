@@ -1,3 +1,5 @@
+import {resolveLocationContext} from "./_reverse-geocode.js";
+
 function send(res,status,body){
   res.status(status).setHeader("Content-Type","application/json; charset=utf-8");
   res.setHeader("Cache-Control","no-store");
@@ -93,6 +95,14 @@ export default async function handler(req,res){
   if(req.method==="GET")body={query:req.query?.q||"",location_text:req.query?.where||"",language:req.query?.lang||"uk"};
   else try{body=typeof req.body==="string"?JSON.parse(req.body||"{}"):req.body||{}}catch{return send(res,400,{error:"invalid-json"})}
   const query=clean(body.query).slice(0,160),locationText=clean(body.location_text).slice(0,160),lang=body.language==="en"?"en":"uk";
+  if(body.action==="resolve-city"){
+    const {latitude,longitude}=body.origin||{};
+    if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180){
+      return send(res,400,{error:"invalid-coordinates"});
+    }
+    const location=await resolveLocationContext({latitude,longitude},lang);
+    return send(res,200,{city:location.city||""});
+  }
   if(!query)return send(res,400,{error:"query-required"});
   let origin=body.origin&&Number.isFinite(Number(body.origin.latitude))&&Number.isFinite(Number(body.origin.longitude))?{latitude:Number(body.origin.latitude),longitude:Number(body.origin.longitude)}:null;
   if(!origin&&locationText)origin=await geocode(locationText,lang).catch(()=>null);

@@ -24,6 +24,15 @@ test("fallback planner recognizes bulk potatoes with numeric and written quantit
   }
 });
 
+test("a symptom substring inside a product word does not trigger health triage",()=>{
+  for(const query of ["треба насос, Автомобільний / ручний","купити автомобільний насос"]){
+    const plan=createFallbackPlan(query,{lang:"uk"});
+    assert.notEqual(plan.domain,"health");
+    assert.equal(plan.clarification.required,false);
+    assert.ok(plan.external_searches.length);
+  }
+});
+
 test("fallback planner triages a bodily symptom before searching",()=>{
   const plan=createFallbackPlan("болить живіт",{lang:"uk"});
   assert.equal(plan.domain,"health");

@@ -21,6 +21,6 @@
 .catalogPilotTable>div:last-child{border-bottom:0}
 .catalogPilotTable>div.cancelled{color:#8b938d;background:#fafafa}
 .catalogPilotTableHead{min-height:34px!important;background:#f7f9f7;color:#78827b;font-size:8px!important;font-weight:900;text-transform:uppercase}
-.catalogPilotTable select{width:100%;border:1px solid #dbe3dd;border-radius:9px;background:#fff;padding:8px;color:#334138;font-size:10px;font-weight:800}
+.catalogPilotTable .atlasSelectTrigger{width:100%;border:1px solid #dbe3dd;border-radius:9px;background:#fff;padding:8px;color:#334138;font-size:10px;font-weight:800}
 @media(max-width:1040px){.catalogPilotTable{overflow-x:auto}.catalogPilotTable>div{min-width:720px}}
 @media(max-width:720px){.catalogPilotPanel{padding:15px}.catalogPilotPanel>header{align-items:flex-start;flex-direction:column}.catalogPilotPanel>header>button{width:100%;justify-content:center}.catalogPilotStats{grid-template-columns:1fr 1fr}}

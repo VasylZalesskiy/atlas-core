@@ -1,11 +1,11 @@
-import {extractRequestedKilograms,marketplaceSearchTerm} from "../../api/_search-utils.js";
+import {extractRequestedKilograms,isElectricianServiceRequest,isInformationalQuery,marketplaceSearchTerm} from "../../api/_search-utils.js";
 
 function clean(value){return String(value||"").replace(/\s+/g," ").trim()}
 
 function cleanTerms(query){return [...new Set(clean(query).toLowerCase().replace(/[.,!?;:()]/g," ").split(/\s+/).filter(word=>word.length>2))].slice(0,12)}
 
 function isServiceNeed(value){
-  return /шиномонтаж|ремонт|майстер|перукар|стомат|сервіс|послуг|монтаж|установ|налашту|мийк|евакуатор|нотаріус|адвокат|бухгалтер|service|repair|installer|mechanic|barber|dentist|lawyer|accountant/iu.test(String(value||""));
+  return isElectricianServiceRequest(value)||/шиномонтаж|ремонт|майстер|перукар|стомат|сервіс|послуг|монтаж|установ|налашту|мийк|евакуатор|нотаріус|адвокат|бухгалтер|service|repair|installer|mechanic|barber|dentist|lawyer|accountant/iu.test(String(value||""));
 }
 
 function isExplicitMarketplaceNeed(value){
@@ -67,7 +67,9 @@ function isProductNeed(value){
 }
 function isLodgingNeed(value){return /готел|отел|хостел|мотел|апартамент|житло на ніч|переноч|ночівл|hotel|hostel|motel|lodging|accommodation|place to stay/i.test(String(value||""))}
 function isAgricultureNeed(value){return /агро|сільськ|ферм|врожай|картоп|греч|горох|бобов|круп|овоч|фрукт|зерн|пшени|кукурудз|соняш|буряк|морк|цибул|капуст|яблук|ягод|насін|food|produce|peas?/i.test(String(value||""))}
-function isHealthNeed(value){return /болить|біль|живіт|голов|груд|спин|температур|нудот|блюван|запамороч|не можу дих|важко дих|непритом|кров у|каш(ель|ля)|травм|поріз|опік|тиск|серц|stomach ache|stomach pain|headache|chest pain|fever|nausea|vomit|dizz|faint|bleed|cannot breathe|can't breathe/i.test(String(value||""))}
+function isHealthNeed(value){
+  return /(?:^|[^\p{L}])(?:болить|біль|живіт|голов|груд|спин|температур|нудот|блюван|запамороч|не можу дих|важко дих|непритом|кров у|каш(?:ель|ля)|травм|поріз|опік|тиск|серц|stomach ache|stomach pain|headache|chest pain|fever|nausea|vomit|dizz|faint|bleed|cannot breathe|can't breathe)/iu.test(String(value||""));
+}
 function healthDecision(value){
   const text=String(value||"");
   if(/так\s*[,—-]?\s*є хоча б одна/i.test(text))return "emergency";
@@ -88,10 +90,22 @@ function createHealthPlan(query,lang){
   return {...base,urgency:urgent?"urgent":"soon",needs_location:true,clarification:{required:false,question:"",options:[]},direct_action:{id:urgent?"medical-care-today":"contact-family-doctor",type:"find_care",source:uk?"Медична допомога":"Medical help",title:urgent?(uk?"Зверніться до лікаря сьогодні":"See a doctor today"):(uk?"Зв’яжіться із сімейним лікарем":"Contact a family doctor"),description:urgent?(uk?"Сильний або наростаючий біль потребує медичної оцінки сьогодні.":"Severe or worsening pain needs medical assessment today."):(uk?"Якщо біль не минає, повторюється або посилюється — не відкладайте консультацію.":"If the pain persists, recurs or worsens, do not delay a consultation."),maps_query:mapsQuery,primary_label:urgent?(uk?"Знайти допомогу поруч":"Find nearby care"):(uk?"Знайти сімейного лікаря":"Find a family doctor"),recommendation:urgent?(uk?"Наступна дія — медична оцінка сьогодні.":"The next action is medical assessment today."):(uk?"Наступна дія — зв’язок із сімейним лікарем.":"The next action is contacting a family doctor.")},solution_steps:[{id:urgent?"urgent-care":"family-doctor",title:urgent?(uk?"Медична оцінка сьогодні":"Medical assessment today"):(uk?"Консультація сімейного лікаря":"Family doctor consultation"),purpose:goal,passport_terms:passportTerms,nearby_query:mapsQuery,internet_query:"",nearby_relevant:true,internet_relevant:false}],external_searches:[{source:"maps",mode:"nearby",query:mapsQuery,reason:uk?"Знайти конкретну медичну допомогу та маршрут":"Find concrete medical care and a route"}],safety:{level:urgent?"urgent":"caution",message:urgent?(uk?"Якщо з’явиться небезпечна ознака — телефонуйте 103 або 112.":"If a warning sign appears, call emergency services."):(uk?"Якщо стан погіршується — перейдіть до невідкладної допомоги.":"If the condition worsens, seek urgent care.")}};
 }
 
+function withElectricianSearch(plan,query){
+  return {...plan,domain:"services",intent:"find_service",solution_scope:"local_action",needs_location:true,answer:"",
+    external_searches:[{source:"web",mode:"standard",query,reason:"Find service listings and electrician profiles"}],
+    solution_steps:[{
+      id:"electrician",title:query,purpose:query,passport_terms:[],
+      ...plan.solution_steps?.[0],
+      nearby_query:"",nearby_relevant:false,internet_query:query,internet_relevant:true
+    }]
+  };
+}
+
 export function createFallbackPlan(query,{lang="uk"}={}){
   const goal=clean(query),terms=cleanTerms(goal);
   if(isHealthNeed(goal))return createHealthPlan(goal,lang);
-  const uk=lang==="uk",lodging=isLodgingNeed(goal),service=!lodging&&isServiceNeed(goal),product=!lodging&&!service&&(isProductNeed(goal)||isExplicitMarketplaceNeed(goal)),agriculture=isAgricultureNeed(goal);
+  const informational=isInformationalQuery(goal);
+  const uk=lang==="uk",lodging=isLodgingNeed(goal),service=!lodging&&!informational&&isServiceNeed(goal),product=!lodging&&!service&&!informational&&(isProductNeed(goal)||isExplicitMarketplaceNeed(goal)),agriculture=isAgricultureNeed(goal);
   const requestedKg=extractRequestedKilograms(goal);
   const localRetail=product&&requestedKg!==null&&requestedKg<=250;
   const productTerm=marketplaceSearchTerm(goal)||goal;
@@ -101,7 +115,8 @@ export function createFallbackPlan(query,{lang="uk"}={}){
   if(lodging||service||localRetail)searches.push({source:"maps",mode:"nearby",query:nearbyQuery,reason:uk?"Знайти конкретні місцеві варіанти":"Find concrete local options"});
   if(product)searches.push({source:"marketplace",mode:"standard",query:internetQuery,reason:uk?"Знайти конкретні товари або оголошення":"Find concrete products or listings"});
   if(!lodging&&!service&&!product&&goal)searches.push({source:"web",mode:"standard",query:internetQuery,reason:uk?"Знайти актуальну відповідь у відкритому інтернеті":"Find a current answer on the open web"});
-  return {understood:Boolean(goal),goal,intent:lodging?"find_lodging":service?"find_service":product?"buy":"solve",domain:lodging?"lodging":service?"services":agriculture?"agriculture":product?"products":"general",solution_scope:lodging||service?"local_action":localRetail?"mixed":product?"transaction":"information",urgency:"planned",needs_location:lodging||service||localRetail,clarification:{required:false,question:"",options:[]},passport_search:{terms,capability_description:uk?"Можливості людей або компаній, релевантні запиту":"People or company capabilities relevant to the request"},solution_steps:goal?[{id:"main-result",title:uk?"Знайти рішення":"Find a solution",purpose:goal,passport_terms:terms,nearby_query:nearbyQuery,internet_query:product?internetQuery:"",nearby_relevant:Boolean(lodging||service||localRetail),internet_relevant:Boolean(product||(!lodging&&!service))}]:[],external_searches:searches,safety:{level:"none",message:""},result_strategy:uk?"Після Паспортів показати конкретні зовнішні результати без службових етапів.":"After Passports, show concrete external results without internal workflow details.",fallback:true};
+  const fallback={understood:Boolean(goal),goal,intent:lodging?"find_lodging":service?"find_service":product?"buy":"solve",domain:lodging?"lodging":service?"services":agriculture?"agriculture":product?"products":"general",solution_scope:lodging||service?"local_action":localRetail?"mixed":product?"transaction":"information",urgency:"planned",needs_location:lodging||service||localRetail,clarification:{required:false,question:"",options:[]},passport_search:{terms,capability_description:uk?"Можливості людей або компаній, релевантні запиту":"People or company capabilities relevant to the request"},solution_steps:goal?[{id:"main-result",title:uk?"Знайти рішення":"Find a solution",purpose:goal,passport_terms:terms,nearby_query:nearbyQuery,internet_query:product?internetQuery:"",nearby_relevant:Boolean(lodging||service||localRetail),internet_relevant:Boolean(product||(!lodging&&!service))}]:[],external_searches:searches,safety:{level:"none",message:""},result_strategy:uk?"Після Паспортів показати конкретні зовнішні результати без службових етапів.":"After Passports, show concrete external results without internal workflow details.",fallback:true};
+  return isElectricianServiceRequest(goal)?withElectricianSearch(fallback,goal):fallback;
 }
 
 async function requestBrainPlan(query,{lang="uk",location=null,locationText="",signal}={}){
@@ -121,10 +136,12 @@ function enforceTaskChannel(plan,query){
   if(!plan||typeof plan!=="object"||plan?.domain==="health")return plan;
   const next={...plan};
   const text=String(query||"");
-  const service=isServiceNeed(text);
+  if(isElectricianServiceRequest(text)&&next.direct_action?.type!=="emergency")return withElectricianSearch(next,clean(text));
+  const informational=isInformationalQuery(text);
+  const service=!informational&&isServiceNeed(text);
   const assistance=isAssistanceNeed(text);
   const transaction=(isExplicitMarketplaceNeed(text)||isProductNeed(text))&&!service;
-  const information=isInformationalQuery(text)||next.solution_scope==="information";
+  const information=informational||next.solution_scope==="information";
 
   if(service){
     next.domain="services";

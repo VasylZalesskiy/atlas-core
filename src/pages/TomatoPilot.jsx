@@ -1,3 +1,4 @@
+import AtlasSelect from "../components/AtlasSelect";
 import {useEffect,useState} from "react";
 import {ArrowLeft,Check,Clock3,MapPin,PackageCheck,RefreshCw,ShieldCheck,ShoppingBasket,XCircle} from "lucide-react";
 import {Link} from "react-router-dom";
@@ -124,7 +125,7 @@ export default function TomatoPilot({lang="uk"}){
         <form onSubmit={submit}>
           <label><span>{uk?"Ім’я мешканця":"Resident name"}</span><input required minLength={2} maxLength={80} autoComplete="name" value={name} onChange={e=>setName(e.target.value)} placeholder={uk?"Наприклад: Василь":"For example: Vasyl"}/></label>
           <label><span>{uk?"Номер квартири":"Apartment number"}</span><input required type="number" inputMode="numeric" min="1" max={pilot?.building_apartments||170} value={apartment} onChange={e=>setApartment(e.target.value)} placeholder="1–170"/></label>
-          <label className="tomatoSlotField"><span>{uk?"Зручний час видачі":"Preferred pickup time"}</span><select required value={pickupSlot} onChange={e=>setPickupSlot(e.target.value)}>{pilot?.pickup_slots.map(slot=><option key={slot} value={slot}>{slot}</option>)}</select></label>
+          <div className="atlasSelectField tomatoSlotField"><span>{uk?"Зручний час видачі":"Preferred pickup time"}</span><AtlasSelect required label={uk?"Зручний час видачі":"Preferred pickup time"} value={pickupSlot} onValueChange={setPickupSlot} items={(pilot?.pickup_slots||[]).map(slot=>({value:slot,label:slot}))}/></div>
           <button type="submit" disabled={busy==="create"||unavailable}>{busy==="create"?<RefreshCw className="spin" size={20}/>:<ShoppingBasket size={20}/>}<span>{busy==="create"?(uk?"Зберігаю заявку…":"Saving request…"):unavailable?(uk?"Прийом заявок призупинено":"Requests are paused"):(uk?"Отримати 5 кг безкоштовно":"Get 5 kg for free")}</span></button>
         </form>
         <div className="tomatoPrivacy"><ShieldCheck size={18}/><span>{uk?"Ім’я та номер квартири бачить лише організатор видачі. Atlas не просить банківську картку.":"Only the pickup organizer can see the name and apartment number. Atlas does not ask for a bank card."}</span></div>
